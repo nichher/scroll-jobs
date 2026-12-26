@@ -1,0 +1,22 @@
+name: Status of own machines
+on:
+  push:
+    branches: [main]
+    paths: [status.conf]
+permissions:
+  contents: read
+jobs:
+  s:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          VAST_API_KEY: ${{ secrets.VAST_API_KEY }}
+        run: |
+          pip install -q vastai==1.14.0; vastai set api-key "$VAST_API_KEY" > /dev/null
+          vastai show instances --raw > /tmp/i.json
+          jq -r '.[] | select((.label // "") | startswith("scr-")) | "OWN \(.id) \(.label) \(.gpu_name) actual=\(.actual_status) intended=\(.intended_status) cur=\(.cur_state) bid=\(.min_bid) dph=\(.dph_total) gpu=\(.gpu_util) hours=\(((now - (.start_date // now)) / 3600 * 100 | floor) / 100) msg=\(.status_msg // "" | .[0:80])"' /tmp/i.json
+          source status.conf
+          for x in ${BIDS:-}; do id=${x%%:*}; b=${x#*:}; jq -e --argjson i "$id" '.[] | select(.id == $i and ((.label // "") | startswith("scr-")))' /tmp/i.json > /dev/null && vastai change bid "$id" --price "$b" > /dev/null 2>&1 && echo "BID $id $b"; done
+          echo "CREDIT $(vastai show user --raw | jq -r '.credit // "?"' | cut -c1-6)"
