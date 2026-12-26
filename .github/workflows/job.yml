@@ -1,0 +1,126 @@
+name: Job on an interruptible machine
+on:
+  push:
+    branches: [main]
+    paths: [job.conf]
+permissions:
+  contents: read
+concurrency:
+  group: scr-${{ github.run_id }}
+jobs:
+  run:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up
+        env:
+          VAST_API_KEY: ${{ secrets.VAST_API_KEY }}
+        run: |
+          pip install -q vastai==1.14.0; vastai set api-key "$VAST_API_KEY" > /dev/null
+          mkdir -p ~/.ssh && ssh-keygen -q -t ed25519 -N '' -f ~/.ssh/id_ed25519 -C job
+      - name: Start
+        run: bash drive.sh start
+      - run: bash drive.sh tick 0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "r0", path: "res/0.tar", if-no-files-found: ignore, retention-days: 3, compression-level: 0}
+      - run: bash drive.sh tick 1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "r1", path: "res/1.tar", if-no-files-found: ignore, retention-days: 3, compression-level: 0}
+      - run: bash drive.sh tick 2
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "r2", path: "res/2.tar", if-no-files-found: ignore, retention-days: 3, compression-level: 0}
+      - run: bash drive.sh tick 3
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "r3", path: "res/3.tar", if-no-files-found: ignore, retention-days: 3, compression-level: 0}
+      - run: bash drive.sh tick 4
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "r4", path: "res/4.tar", if-no-files-found: ignore, retention-days: 3, compression-level: 0}
+      - run: bash drive.sh tick 5
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "r5", path: "res/5.tar", if-no-files-found: ignore, retention-days: 3, compression-level: 0}
+      - run: bash drive.sh tick 6
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "r6", path: "res/6.tar", if-no-files-found: ignore, retention-days: 3, compression-level: 0}
+      - run: bash drive.sh tick 7
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "r7", path: "res/7.tar", if-no-files-found: ignore, retention-days: 3, compression-level: 0}
+      - run: bash drive.sh tick 8
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "r8", path: "res/8.tar", if-no-files-found: ignore, retention-days: 3, compression-level: 0}
+      - run: bash drive.sh tick 9
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "r9", path: "res/9.tar", if-no-files-found: ignore, retention-days: 3, compression-level: 0}
+      - run: bash drive.sh tick 10
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "r10", path: "res/10.tar", if-no-files-found: ignore, retention-days: 3, compression-level: 0}
+      - run: bash drive.sh tick 11
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "r11", path: "res/11.tar", if-no-files-found: ignore, retention-days: 3, compression-level: 0}
+      - run: bash drive.sh tick 12
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "r12", path: "res/12.tar", if-no-files-found: ignore, retention-days: 3, compression-level: 0}
+      - run: bash drive.sh tick 13
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "r13", path: "res/13.tar", if-no-files-found: ignore, retention-days: 3, compression-level: 0}
+      - run: bash drive.sh tick 14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "r14", path: "res/14.tar", if-no-files-found: ignore, retention-days: 3, compression-level: 0}
+      - run: bash drive.sh tick 15
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "r15", path: "res/15.tar", if-no-files-found: ignore, retention-days: 3, compression-level: 0}
+      - run: bash drive.sh tick 16
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "r16", path: "res/16.tar", if-no-files-found: ignore, retention-days: 3, compression-level: 0}
+      - run: bash drive.sh tick 17
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "r17", path: "res/17.tar", if-no-files-found: ignore, retention-days: 3, compression-level: 0}
+      - run: bash drive.sh tick 18
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "r18", path: "res/18.tar", if-no-files-found: ignore, retention-days: 3, compression-level: 0}
+      - run: bash drive.sh tick 19
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "r19", path: "res/19.tar", if-no-files-found: ignore, retention-days: 3, compression-level: 0}
+      - run: bash drive.sh tick 20
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "r20", path: "res/20.tar", if-no-files-found: ignore, retention-days: 3, compression-level: 0}
+      - run: bash drive.sh tick 21
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "r21", path: "res/21.tar", if-no-files-found: ignore, retention-days: 3, compression-level: 0}
+      - run: bash drive.sh tick 22
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "r22", path: "res/22.tar", if-no-files-found: ignore, retention-days: 3, compression-level: 0}
+      - run: bash drive.sh tick 23
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "r23", path: "res/23.tar", if-no-files-found: ignore, retention-days: 3, compression-level: 0}
+      - name: Destroy own machine
+        if: always()
+        run: |
+          for i in $(vastai show instances --raw | jq -r --arg l "scr-$GITHUB_RUN_ID-" '.[] | select((.label // "") | startswith($l)) | .id'); do
+            vastai destroy instance "$i" -y > /dev/null 2>&1 || vastai destroy instance "$i" > /dev/null 2>&1; echo "destroyed $i"; done
+          k=$(cat /tmp/kid 2>/dev/null || true); [ -z "$k" ] || vastai delete ssh-key "$k" -y > /dev/null 2>&1 || true
+          sleep 5; echo "own machines left: $(vastai show instances --raw | jq --arg l "scr-$GITHUB_RUN_ID-" '[.[] | select((.label // "") | startswith($l))] | length')"
