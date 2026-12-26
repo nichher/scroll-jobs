@@ -1,6 +1,6 @@
 #!/bin/bash
 # resumes by itself: rounds, sheets and maps that exist are skipped
-export DEBIAN_FRONTEND=noninteractive HF_HUB_DISABLE_PROGRESS_BARS=1; J=/root/job; R=/workspace/peek; mkdir -p $R/dl $J/out/af/maps; cd $R
+export DEBIAN_FRONTEND=noninteractive HF_HUB_DISABLE_PROGRESS_BARS=1; J=/root/job; R=/workspace/peek; mkdir -p $R/dl $J/out/maps; cd $R
 setup() { set -e
  apt-get update -qq; apt-get install -y -qq python3-pip git curl gcc libgl1 libglib2.0-0 libjemalloc2 libboost-program-options1.83.0 libopencv-core406t64 libopencv-imgproc406t64 libopencv-calib3d406t64 libceres4t64 libblosc1 libblosc2-2t64 libcurl4t64 libtiff6 libsqlite3-0 > /dev/null
  python3 -c 'import torch, torchvision' 2>/dev/null || pip install -q --root-user-action=ignore --break-system-packages --ignore-installed torch==2.8.0 torchvision --index-url https://download.pytorch.org/whl/cu128
@@ -9,17 +9,19 @@ setup() { set -e
  (cd dl/lift && git checkout -q ed4f05e5336252f7810efc821ca03fab2d207175 && python3 fetch_reader.py && python3 fetch_reader.py --reader reader-v3)
  sha256sum dl/lift/weights/*.pth > $J/out/weights.sha; touch /workspace/SETUP; }
 for t in $(seq 12); do [ -f /workspace/SETUP ] && break; (setup); [ -f /workspace/SETUP ] || { echo "setup try $t failed"; sleep 20; }; done
-mkdir -p code out/af_one/maps /workspace/tools /workspace/easy2/0826; cp $J/code/* code/; [ -d /workspace/tools/ours ] || tar xzf $J/in/tools-ours.tar.gz -C /workspace
+mkdir -p code out/maps /workspace/tools /workspace/easy2/0826; cp $J/code/* code/; [ -d /workspace/tools/ours ] || tar xzf $J/in/tools-ours.tar.gz -C /workspace
 [ -f code/libfollow.so ] || gcc -O3 -shared -fPIC -o code/libfollow.so code/follow.c
-for f in $J/in/s*.npz; do [ -f out/$(basename $f) ] || cp $f out/; done
-for n in A B C D; do [ -f out/af_one/${n}_r1.npz ] || cp $J/in/${n}_r1.npz out/af_one/; touch out/af_one/${n}_r1_read; done; [ -f out/af_one/state.json ] || cp $J/in/state.json out/af_one/
 L=$(LD_LIBRARY_PATH=/workspace/tools/ours ldd /workspace/tools/ours/vc_grow_seg_from_seed | grep 'not found' | sort -u); echo "missing libs: ${L:-none}"; [ -z "$L" ] || { echo STOP; exit 1; }; nproc; nvidia-smi --query-gpu=name --format=csv,noheader; date -u
-export W=/workspace/easy2 OPENBLAS_NUM_THREADS=1
-( while true; do sleep 45; cp -u out/af_one/*_r2.npz out/af_one/state.json out/af_one/*_r2.trace out/af_one/*_r2.sel out/*.log $J/out/af/ 2>/dev/null; for m in out/af_one/maps/*.npz; do b=$(basename "$m"); [ -f "$J/out/af/maps/$b" ] || { cp "$m" "$J/out/af/maps/$b.part" && mv "$J/out/af/maps/$b.part" "$J/out/af/maps/$b"; }; done; done ) 2>/dev/null &
-S=$!
-for t in 1 2 3 4 5; do python3 -c "
-import sys,json;sys.path[:0]=['code'];import trace9 as T;from pathlib import Path
-p=json.load(open('code/pl_0826m.json'))['0826'];T.fetch(p['key'],p['box'],Path('/workspace/easy2/0826'))" && break; sleep 20; done
-n=$(nproc); [ "$n" -gt 40 ] && n=40
-python3 -u code/autofollow.py code/af_places.json one rounds=2 cap=60 threads=$n > out/af_one.log 2>&1
-sleep 100; kill $S; tail -n 5 out/af_one.log; date -u; echo JOB_END
+export W=/workspace/easy2 OPENBLAS_NUM_THREADS=1; B=$(cat $J/BAND); V=PHerc0826/volumes/20250821151701-9.362um-1.2m-113keV-masked.zarr; n=$(nproc); [ "$n" -gt 48 ] && n=48
+export GROW=/workspace/tools/ours/vc_grow_seg_from_seed; N=$(python3 -c "import json;print(len(json.load(open('code/pl_band$B.json'))['0826']['seeds']))"); k=0
+for ((a=0; a<N; a+=24)); do c=b${B}c$k; k=$((k+1)); [ -f out/$c.done ] && continue
+ if [ ! -f out/s$c.npz ]; then
+  python3 -c "
+import json;p=json.load(open('code/pl_band$B.json'));p['0826']['seeds']=p['0826']['seeds'][$a:$a+24];json.dump(p,open('code/pl_$c.json','w'))"
+  for t in 1 2 3; do python3 -u code/trace9f.py code/pl_$c.json 1.0 $n > out/tr_$c.log 2>&1 && grep -q 'TRACE END' out/tr_$c.log && break; sleep 20; done
+  python3 code/newselk.py $c > out/sel_$c.log 2>&1; python3 code/select9.py $c $V 9.362 code/tr_$c.tar out/s$c.npz >> out/sel_$c.log 2>&1
+ fi
+ cp out/sel_$c.log out/tr_$c.log $J/out/
+ [ -f out/s$c.npz ] && python3 -u code/r9.py out/s$c.npz out/maps dl/lift vars=out,in cap=2500 > out/r_$c.log 2>&1 && python3 code/count.py out/s$c.npz out/maps $J/out $c >> $J/out/counts.txt && touch out/$c.done; tail -n 1 out/r_$c.log; tail -n 1 out/sel_$c.log; date -u
+done
+date -u; echo JOB_END
