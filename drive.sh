@@ -4,21 +4,24 @@ set -u; source job.conf; L=scr-$GITHUB_RUN_ID; O="-o StrictHostKeyChecking=no -o
 find_ssh() { url=$(vastai ssh-url "$1" 2>/dev/null | tail -1); H=$(echo "$url" | sed -E 's#ssh://([^:]+):([0-9]+).*#\1#'); P=$(echo "$url" | sed -E 's#.*:([0-9]+)$#\1#'); [ -n "$H" ] && ssh $O -p "$P" "$H" true 2>/dev/null; }
 if [ "$1" = start ]; then
   vastai create ssh-key "$(cat ~/.ssh/id_ed25519.pub)" -y --raw 2>/dev/null | jq -r '.id // .key.id // empty' > /tmp/kid || true
-  vastai search offers "num_gpus=1 gpu_name=$GPU cuda_vers>=12.6 reliability>0.97 inet_down>=300 disk_space>=$DISK cpu_ram>=$MINRAM verified=true rentable=true ${EXTRA:-}" --type bid -o dph_total --raw > /tmp/of.json 2>/dev/null
-  for r in 0 1 2; do
-    o=$(jq -c --argjson r $r --argjson m "$MAXBID" '[.[] | select(.min_bid != null and .min_bid * 1.15 <= $m)] | .[$r] // empty' /tmp/of.json); [ -n "$o" ] || { echo "no offer under the limit (offers seen: $(jq length /tmp/of.json))"; exit 2; }
-    oid=$(echo "$o" | jq -r .id); bid=$(echo "$o" | jq -r '(.min_bid * 1.15 * 1000 | ceil) / 1000')
+  vastai search offers "num_gpus=1 $GPUQ cuda_vers>=12.6 reliability>0.97 inet_down>=300 disk_space>=$DISK cpu_ram>=$MINRAM verified=true rentable=true ${EXTRA:-}" --type bid -o dph_total --raw 2>/dev/null | jq -c --argjson m "$MAXBID" '[.[] | select(.min_bid != null and .min_bid * 1.2 <= $m)] | sort_by(-(.dlperf // 1) / (.min_bid + 0.05)) | unique_by(.machine_id) | sort_by(-(.dlperf // 1) / (.min_bid + 0.05))' > /tmp/of.json
+  echo "offers under the limit: $(jq length /tmp/of.json)"; ok=
+  for r in 0 1 2 3 4; do
+    o=$(jq -c --argjson r $r '.[$r] // empty' /tmp/of.json); [ -n "$o" ] || break
+    oid=$(echo "$o" | jq -r .id); bid=$(echo "$o" | jq -r '(.min_bid * 1.2 * 1000 | ceil) / 1000')
     guard="(sleep $((MINUTES * 60 + 900)); curl -s -X DELETE -H \"Authorization: Bearer \$CONTAINER_API_KEY\" https://console.vast.ai/api/v0/instances/\$CONTAINER_ID/) > /dev/null 2>&1 &"
-    i=$(vastai create instance "$oid" --image "$IMAGE" --disk "$DISK" --ssh --direct --label "$L-0" --bid_price "$bid" --onstart-cmd "$guard" --raw 2>/dev/null | jq -r '.new_contract // empty'); [ -n "$i" ] && break
+    i=$(vastai create instance "$oid" --image "$IMAGE" --disk "$DISK" --ssh --direct --label "$L-$r" --bid_price "$bid" --onstart-cmd "$guard" --raw 2>/dev/null | jq -r '.new_contract // empty'); [ -n "$i" ] || { echo "offer $r: create failed"; continue; }
+    echo "$i" > /tmp/iid; echo "instance $i $(echo "$o" | jq -r .gpu_name) bid $bid"; rm -f /tmp/att
+    for k in $(seq 40); do
+      st=$(vastai show instance "$i" --raw 2>/dev/null | jq -r '.actual_status // empty')
+      if [ "$st" = running ]; then
+        [ -f /tmp/att ] || { vastai attach ssh "$i" "$(cat ~/.ssh/id_ed25519.pub)" >/dev/null 2>&1; touch /tmp/att; sleep 5; }
+        find_ssh "$i" && { ok=1; break; }; fi; sleep 10
+    done
+    [ -n "$ok" ] && break
+    echo "instance $i not reachable (status ${st:-none}), destroying"; vastai destroy instance "$i" -y > /dev/null 2>&1 || vastai destroy instance "$i" > /dev/null 2>&1; rm -f /tmp/iid
   done
-  [ -n "${i:-}" ] || { echo "create failed"; exit 2; }
-  echo "$i" > /tmp/iid; echo "instance $i bid $bid"
-  for k in $(seq 60); do
-    if [ "$(vastai show instance "$i" --raw 2>/dev/null | jq -r '.actual_status // empty')" = running ]; then
-      [ -f /tmp/att ] || { vastai attach ssh "$i" "$(cat ~/.ssh/id_ed25519.pub)" >/dev/null 2>&1; touch /tmp/att; sleep 5; }
-      find_ssh "$i" && break; fi; sleep 10; H=
-  done
-  [ -n "${H:-}" ] || { echo "never reachable"; exit 3; }
+  [ -n "$ok" ] || { echo "no machine"; exit 3; }
   tar cf - -C job . | ssh $O -p "$P" "$H" 'mkdir -p /root/job/out && tar xf - -C /root/job && touch /root/job/READY'
   scp $O -q -P "$P" remote_start.sh remote_pack.sh "$H:/root/"; ssh $O -p "$P" "$H" 'bash /root/remote_start.sh' && echo "started"
   date +%s > /tmp/t0
