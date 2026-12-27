@@ -422,3 +422,69 @@ def slopes(i, j, w, up, first, a, b, f, SCALE, lo, hi):
         top = max(top, l + h)
         lo[e], hi[e] = l, h
     return top
+
+
+@nb.njit(cache=True)
+def _merge_order(i, j, d, n):
+    """Relations between different groups by (low, high, d, not turned), equal ones in their old order; row starts; how many differ."""
+    ptr = np.zeros(n + 1, np.int64)
+    for e in range(len(i)):
+        if i[e] != j[e]:
+            ptr[min(i[e], j[e]) + 1] += 1
+    for v in range(n):
+        ptr[v + 1] += ptr[v]
+    pos = ptr[:-1].copy()
+    o = np.empty(ptr[n], np.int32)
+    for e in range(len(i)):
+        if i[e] != j[e]:
+            v = min(i[e], j[e])
+            o[pos[v]] = e
+            pos[v] += 1
+    u = 0
+    for v in range(n):
+        s, t = ptr[v], ptr[v + 1]
+        if s == t:
+            continue
+        key = np.empty(t - s, np.int64)
+        for k in range(s, t):
+            key[k - s] = _merge_key(i, j, d, o[k])
+        q = np.argsort(key, kind='mergesort')
+        o[s:t] = o[s:t][q]
+        key = key[q]
+        u += 1
+        for k in range(1, t - s):
+            u += key[k] != key[k - 1]
+    return o, ptr, u
+
+
+@nb.njit(inline='always')
+def _merge_key(i, j, d, e):
+    a, b, k = np.int64(i[e]), np.int64(j[e]), np.int64(d[e])
+    return (a * 1024 - k + 512) * 2 if a > b else (b * 1024 + k + 512) * 2 + 1
+
+
+@nb.njit(cache=True)
+def _merge_sum(i, j, d, w, o, ptr, I, J, D, U, W):
+    u = -1
+    for v in range(len(ptr) - 1):
+        last, sum_ = np.int64(-1), 0.0
+        for k in range(ptr[v], ptr[v + 1]):
+            key = _merge_key(i, j, d, o[k])
+            if key != last:
+                u += 1
+                I[u], J[u], D[u], U[u] = v, key >> 11, ((key >> 1) & 1023) - 512, key & 1
+                last, sum_ = key, 0.0
+            sum_ += w[o[k]]
+            W[u] = sum_
+
+
+def merge(n, i, j, d, w):
+    """Sum parallel relations between groups. The flag says that the relation was not turned round, i.e. on which side of the kink it is steep."""
+    if len(d) and max(-int(d.min()), int(d.max())) > 500:
+        raise OverflowError('a relation asks for more than 500 wraps')
+    if len(i) > I32 or n > I32:
+        raise OverflowError('more than 2^31 relations or nodes')
+    o, ptr, u = _merge_order(i, j, d, n)
+    out = np.empty(u, np.int32), np.empty(u, np.int32), np.empty(u, np.int16), np.empty(u, bool), np.empty(u, np.float32)
+    _merge_sum(i, j, d, w, o, ptr, *out)
+    return out[0], out[1], narrow(out[2], np.int8, np.int16), out[3], out[4]

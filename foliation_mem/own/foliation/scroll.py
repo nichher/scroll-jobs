@@ -42,21 +42,7 @@ def _moved(centre, origin, z):
     return centre(np.asarray(z) + origin[0]) - origin
 
 
-def merge(n, i, j, d, w):
-    """Sum parallel relations between groups. The last column says which side of the kink `w` is steep on."""
-    k = i != j
-    i, j, d, w = i[k], j[k], d[k], w[k]
-    f = i > j
-    key = ((np.where(f, j, i) * n + np.where(f, i, j)) * 8 + np.where(f, -d, d) + 3) * 2 + ~f
-    u, inv = np.unique(key, return_inverse=True)
-    ij = u // 16
-    return (
-        (ij // n).astype(np.int32),
-        (ij % n).astype(np.int32),
-        ((u // 2) % 8 - 3).astype(np.int8),
-        (u % 2).astype(bool),
-        np.bincount(inv, w, len(u)).astype(np.float32),
-    )
+merge = lean.merge
 
 
 class Groups:
@@ -112,7 +98,7 @@ class Joint:
                 u = (i >= 0) & (j >= 0)
                 if not u.all():
                     i, j, d, w = i[u], j[u], d[u], w[u]
-                one.append(merge(s.n, i, j, d.astype(np.int64) + (e == 's'), w))
+                one.append(merge(s.n, i, j, d.astype(np.int16) + (e == 's'), w))
                 del i, j, d, w, u
             R.append(one)
             del r

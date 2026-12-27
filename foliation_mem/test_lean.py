@@ -44,4 +44,15 @@ for s in range(400):
         assert g1==g2,(s,g1,g2)
         if not g1: break
         assert np.array_equal(S,T);x=x+S;moves+=1;assert lean.energy(i,j,d,lo,hi,x)==E-g1
+def ref_merge(n,i,j,d,w):
+    k=i!=j;i,j,d,w=i[k].astype(np.int64),j[k].astype(np.int64),d[k].astype(np.int64),w[k];f=i>j
+    u,inv=np.unique(((np.where(f,j,i)*n+np.where(f,i,j))*8+np.where(f,-d,d)+3)*2+~f,return_inverse=True);ij=u//16
+    return (ij//n).astype(np.int32),(ij%n).astype(np.int32),((u//2)%8-3).astype(np.int8),(u%2).astype(bool),np.bincount(inv,w,len(u)).astype(np.float32)
+for s in range(200):
+    small=s%2; n=int(r.integers(2,60)) if small else 2_600_000   # large numbers: products above 2^31
+    e=int(r.integers(1,20000)); base=0 if small else n-60
+    i=(base+r.integers(0,min(n,60),e)).astype(np.int32);j=(base+r.integers(0,min(n,60),e)).astype(np.int32);d=r.integers(-2,3,e).astype(np.int8);w=r.random(e).astype(np.float32)
+    for q in (w,w.astype(float)): assert all(a.dtype==b.dtype and np.array_equal(a,b) for a,b in zip(lean.merge(n,i,j,d,q),ref_merge(n,i,j,d,q)))
+    g=np.arange(n,dtype=np.int32);lo=r.integers(0,9999,e).astype(np.int32)
+    assert all(np.array_equal(a,b) for a,b in zip(lean.contract(i,j,d,lo,lo,g,n),ref_contract(i,j,d,lo,lo,g,n)))
 print('all equal, moves',moves)
