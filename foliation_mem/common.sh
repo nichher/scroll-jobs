@@ -6,5 +6,13 @@ get_source() { # pinned commit, no large files
   git clone -q --filter=blob:none --no-checkout https://github.com/saksham-loonker/SpiraFolia $SRC
   git -C $SRC sparse-checkout set --no-cone '/*' '!/outputs/' '!/docs/*.jpg' '!/docs/*.png' '!/docs/ink/'
   git -C $SRC checkout -q ${COMMIT:-0f862a7b5229c2bbaffe691b20989aa9d6deebbb}
+  cp $GITHUB_WORKSPACE/foliation_mem/net.py $SRC/foliation/net.py
+  python - $SRC/foliation/io.py <<'PY'
+import re, sys
+t = open(sys.argv[1]).read()
+n = re.sub(r"zarr\.storage\.FSStore\(path, mode='r', exceptions=\(.*?\)\)", "__import__('foliation.net', fromlist=['x']).Http(path)", t)
+assert n != t
+open(sys.argv[1], 'w').write(n)
+PY
   pip install -q -r $GITHUB_WORKSPACE/foliation_mem/requirements.txt; pip install -q --no-deps -e $SRC; pip freeze | grep -i -E 'numpy|scipy|numba|zarr' ; lscpu | grep 'Model name'; nproc; free -m; df -h / /mnt | cat
 }
