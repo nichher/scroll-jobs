@@ -1,0 +1,40 @@
+name: Lock test
+on:
+  push:
+    branches: [main]
+    paths: [lockbench/RUN]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    outputs:
+      go: ${{ steps.g.outputs.go }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 1}
+      - id: g
+        run: echo "go=$(head -1 lockbench/RUN)" >> $GITHUB_OUTPUT
+      - run: bash lockbench/build.sh
+      - uses: actions/upload-artifact@v4
+        with: {name: tools, path: lockbench/tools.tar, retention-days: 1}
+  share:
+    needs: build
+    if: needs.build.outputs.go == 'go'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        scroll: ['0211', '0841']
+        job: [0, 1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 1}
+      - uses: actions/download-artifact@v4
+        with: {name: tools, path: lockbench}
+      - run: bash lockbench/share.sh ${{ matrix.scroll }} ${{ matrix.job }} 6
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "res-${{ matrix.scroll }}-${{ matrix.job }}", path: ~/lb/out, retention-days: 1}
