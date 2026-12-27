@@ -24,3 +24,5 @@ ac3af8ac886e352159916aa4d309932c56124cf706c6396cad3fe619f0701605  share.sh
 de7901e931e0a6aecc3e9d24424fc73fa72b0f1b28c29ce5965313bda6e1c5d6  code/lockverdict.py
 adeb2cd45687aacd4615dfc9574c710e4b738b8a1efedcf7bd36db711f695314  code/trace.py
 242112bc699b2edd6bd250c9e99362c8828cea3eb47a8f59abd962b7a21ef3b8  code/trace9.py
+
+Addendum 2026-12-27T16:00:43Z: the first run (GitHub 52119469521) is void: the upload refused file names with a colon, so no result left the runners and no number was seen. share.sh now packs the results into one file; everything else, and the built programs, are the same. share.sh dca55af142a8aa1c27aad2d82d691555c70c983b62ee5f281fb9188802c39cc4
