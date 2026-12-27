@@ -1,3 +1,5 @@
+import os,tempfile
+os.environ['NUMBA_CACHE_DIR']=tempfile.mkdtemp()  # compiled code remembers the module name; never leave it beside the program
 import sys,types,importlib.util
 d=sys.argv[1]
 pk=types.ModuleType('q');pk.__path__=[d];sys.modules['q']=pk
