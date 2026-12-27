@@ -1,0 +1,74 @@
+name: Threads at holes
+on:
+  push:
+    branches: [main]
+    paths: [threads2/RUN]
+  schedule:
+    - cron: '37 */3 * * *'
+permissions:
+  contents: write
+concurrency: {group: threads2, cancel-in-progress: false}
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs: {m: '${{ steps.p.outputs.m }}', n: '${{ steps.p.outputs.n }}', go: '${{ steps.p.outputs.go }}'}
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 1}
+      - id: p
+        run: |
+          mkdir -p old; if git fetch -q --depth 1 origin threads2-results 2>/dev/null; then git archive FETCH_HEAD res 2>/dev/null | tar x -C old || true; fi
+          python3 threads2/plan.py > all.json
+          python3 - <<'P' >> "$GITHUB_OUTPUT"
+          import json,os
+          a=json.load(open('all.json'));o=[]
+          for p in a:
+              f=f"old/res/{p['seg']}_{p['z0']}.json"
+              if not(os.path.exists(f) and json.load(open(f))['done']):o.append(p)
+          fin=os.path.exists('old/res/DONE')
+          print('m='+json.dumps(o or a[:1]));print('n=%d'%len(a));print('go='+('false' if fin else 'true'))
+          P
+          cat "$GITHUB_OUTPUT" | cut -c1-300
+  piece:
+    needs: plan
+    if: needs.plan.outputs.go == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      max-parallel: 14
+      matrix: {p: '${{ fromJSON(needs.plan.outputs.m) }}'}
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 1}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12', cache: pip, cache-dependency-path: threads2/requirements.txt}
+      - run: pip install -q -r threads2/requirements.txt
+      - name: work
+        run: |
+          mkdir -p out; if git fetch -q --depth 1 origin threads2-results 2>/dev/null; then for e in json npz; do git show FETCH_HEAD:res/${{ matrix.p.seg }}_${{ matrix.p.z0 }}.$e > out/${{ matrix.p.seg }}_${{ matrix.p.z0 }}.$e 2>/dev/null || rm -f out/${{ matrix.p.seg }}_${{ matrix.p.z0 }}.$e; done; fi
+          (cd threads2 && sha256sum -c FROZEN.sha256)
+          for t in 1 2 3; do python threads2/code/hole.py ${{ matrix.p.seg }} ${{ matrix.p.z0 }} ${{ matrix.p.z1 }} out 40 2700 > log.txt 2>&1 && break; tail -5 log.txt; sleep 20; done; tail -3 log.txt; ls -la out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: 't2-${{ matrix.p.seg }}-${{ matrix.p.z0 }}', path: out/, retention-days: 14}
+  verdict:
+    needs: [plan, piece]
+    if: always() && needs.plan.outputs.go == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 1}
+      - uses: actions/download-artifact@v4
+        with: {pattern: 't2-*', merge-multiple: true, path: new}
+      - run: |
+          pip install -q numpy; mkdir -p tmp
+          git config user.name github-actions; git config user.email actions@users.noreply.github.com
+          cp -r threads2 /tmp/t2code; mv new /tmp/new
+          if git fetch -q --depth 1 origin threads2-results 2>/dev/null; then git checkout -q -f -B threads2-results FETCH_HEAD; else git checkout -q --orphan threads2-results; git rm -rfq .; fi
+          mkdir -p res; rm -f /tmp/new/*.p /tmp/new/*.p.npz; cp /tmp/new/* res/ || true
+          python3 -c "import hashlib" ; EXPECT=${{ needs.plan.outputs.n }} PYTHONHASHSEED=0 python3 /tmp/t2code/code/verdict.py res
+          cp res/VERDICT.md README.md; git add README.md res; git commit -qm "threads2 results $(date -u +%FT%TZ)" || true
+          for i in 1 2 3 4; do git push -q origin threads2-results && break; sleep 15; done
