@@ -58,6 +58,8 @@ class Problem:
     def warm(self, iters=12, x=None):
         """IRLS on the real relaxation, rounded."""
         m = self.m
+        if not lean._sorted(self.i, self.j):  # made by hand, not by contract(): first into its order
+            return self.contract(np.arange(m), m).warm(iters, x)
         x = np.zeros(m) if x is None else x.astype(float)
         L = lean.Laplacian(m, self.i, self.j, self.d)
         for it in range(iters):

@@ -26,3 +26,10 @@ for s in range(80):
     p=solve.Problem.raw(m,i,j,d,lo,hi);p=p.contract(np.arange(m),m);a,b=ref(p),p.warm()
     assert a.tobytes()==b.tobytes(),(s,np.abs(a-b).max())
 print('warm start: same bytes as scipy, parallel relations too')
+for s in range(150):  # problems made by hand: not sorted, any direction, parallel relations; every start must reach the same energy, certified
+    m=int(r.integers(3,80));n=int(r.integers(1,5*m));z=lambda:r.integers(0,m,n);w=r.random(n)
+    p=solve.Problem(m,z(),z(),w,r.integers(-1,2,n),z(),z(),r.random(n),a=1.0,b=0.05)
+    E=set()
+    for x in (None,np.zeros(m),r.integers(-9,9,m)): E.add(p.energy(p.solve(x)));assert p.optimal
+    assert len(E)==1,E
+print('problems made by hand: certified, one energy from every start')

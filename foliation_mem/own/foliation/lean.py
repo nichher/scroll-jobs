@@ -520,10 +520,7 @@ class Laplacian:
     def __init__(s, m, i, j, d):
         s.m, s.i, s.j, s.d = m, i, j, d
         if not _sorted(i, j):
-            o = np.lexsort((d, j, i))
-            s.i, s.j, s.d, s.o = i[o], j[o], d[o], o
-        else:
-            s.o = None
+            raise ValueError('relations must be sorted by (i, j) with i < j')
         s.out, s.at, s.into = _rows(m, s.i, s.j)
         s.dst, s.src = s._parallel()
         s.w = np.empty(len(i))
@@ -531,8 +528,6 @@ class Laplacian:
 
     def weigh(s, lo, hi, scale, x=None):
         """Weights for the labels x. Returns the diagonal and the right-hand side."""
-        if s.o is not None:
-            lo, hi = lo[s.o], hi[s.o]
         a, b = np.zeros(s.m), np.zeros(s.m)
         _weigh(s.i, s.j, s.d, lo, hi, float(scale), np.zeros(0) if x is None else x, s.w, a, b)
         a -= b
