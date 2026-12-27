@@ -19,3 +19,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: {name: fm-B-res, path: ~/fm/res/, retention-days: 3}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: fm-B-surf, path: ~/fm/surf/, retention-days: 2, compression-level: 0, if-no-files-found: ignore}

@@ -242,6 +242,9 @@ def extract(V, L, W, Q, lab, fill=24.0, min_area=1500.0, smooth=4, join=False):
     return s
 
 
+LU = {}  # how the sparse factorisation orders its unknowns
+
+
 def flatten(V, Q, iters=12):
     """As-rigid-as-possible flattening (free boundary), started from the z direction. Returns uv in voxels and per-triangle stretch."""
     T = Q if Q.shape[1] == 3 else np.concatenate([Q[:, [0, 1, 2]], Q[:, [0, 2, 3]]])
@@ -255,6 +258,7 @@ def flatten(V, Q, iters=12):
     ok = A2 > 1e-6
     T, a, b, c, l1, X, N, A2 = (v[ok] for v in (T, a, b, c, l1, X, N, A2))
     Y = np.cross(N / A2[:, None], X)
+    del N, b
     P = np.stack(
         [
             np.zeros((len(T), 2)),
@@ -263,40 +267,54 @@ def flatten(V, Q, iters=12):
         ],
         1,
     )
+    del a, c, l1, e1
     # gradient operator per triangle: J = [U^T G]
     G = (
         np.stack([P[:, 1] - P[:, 2], P[:, 2] - P[:, 0], P[:, 0] - P[:, 1]], 1)[:, :, ::-1]
         * np.array([1.0, -1.0])
         / A2[:, None, None]
     )
-    m = len(T)
-    W = A2 / 2
-    r = np.repeat(np.arange(m), 3)
-    col = T.ravel()
-    Gx = coo_matrix((G[:, :, 0].ravel(), (r, col)), (m, n)).tocsr()
-    Gy = coo_matrix((G[:, :, 1].ravel(), (r, col)), (m, n)).tocsr()
-    D = diags(W)
-    Lp = (Gx.T @ D @ Gx + Gy.T @ D @ Gy).tocsc()
+    del P
     # start: every triangle turned so that the scroll's z direction points up, integrated in one linear solve. A long
     # strip then starts straight, which a conformal start does not give and few iterations could not repair.
     zl = np.stack([X[:, 0], Y[:, 0]], 1)
+    del X, Y
     zl /= np.linalg.norm(zl, axis=1, keepdims=True) + 1e-9
     R = np.stack([np.stack([zl[:, 1], -zl[:, 0]], 1), zl], 1)
+    del zl
+    m = len(T)
+    W = A2 / 2
+    del A2
+    r = np.repeat(np.arange(m, dtype=np.int32), 3)
+    col = T.ravel()
+    Gx = coo_matrix((G[:, :, 0].ravel(), (r, col)), (m, n)).tocsr()
+    Gy = coo_matrix((G[:, :, 1].ravel(), (r, col)), (m, n)).tocsr()
+    del G, r, col
+    D = diags(W)
+    Lp = (Gx.T @ D @ Gx + Gy.T @ D @ Gy).tocsc()
     _, c = connected_components(Lp, directed=False)
     pin = np.zeros(n)
     pin[np.unique(c, return_index=True)[1]] = (
         1.0  # one fixed vertex per piece; anything softer would shorten long strips
     )
-    lu = splu((Lp + diags(pin)).tocsc())
+    del c
+    Lp = (Lp + diags(pin)).tocsc()
+    lu = splu(Lp, **LU)
+    del Lp
+    sg = np.empty((m, 2))
     for it in range(iters + 1):
         rhs = np.stack([Gx.T @ (W * R[:, k, 0]) + Gy.T @ (W * R[:, k, 1]) for k in range(2)], 1)
         U = lu.solve(rhs)
-        J = np.stack([Gx @ U, Gy @ U], 2)  # (m, 2, 2): dU/dP
-        S, sg, Vt = np.linalg.svd(J)
-        d = np.sign(np.linalg.det(S @ Vt))
-        S[:, :, 1] *= d[:, None]
-        R = S @ Vt
-    sg[:, 1] *= d
+        JX, JY = Gx @ U, Gy @ U
+        for at in range(0, m, 1 << 18):  # triangle by triangle, so in pieces
+            q = slice(at, at + (1 << 18))
+            S, sq, Vt = np.linalg.svd(np.stack([JX[q], JY[q]], 2))  # (m, 2, 2): dU/dP
+            d = np.sign(np.linalg.det(S @ Vt))
+            S[:, :, 1] *= d[:, None]
+            R[q] = S @ Vt
+            sq[:, 1] *= d
+            sg[q] = sq
+        del JX, JY
     return U, T, sg, W
 
 
