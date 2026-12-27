@@ -1,7 +1,7 @@
 #!/bin/bash
 # builds the tracer before and after the lock support, and runs the unit tests of the second
 set -eo pipefail; export AGENTS_ALLOW_INSTALL=1; H=$(cd "$(dirname "$0")" && pwd); W=$HOME/lb; mkdir -p $W/tools $W/out; cd $W
-git clone -q --filter=blob:none --sparse --no-checkout https://github.com/nichher/villa.git prev; (cd prev && git sparse-checkout set volume-cartographer vc_reader vc_object_store && git checkout -q 1e3b1d75ffe252198a6cb61215b1562be623d94b); cp -r prev new; (cd new && git apply --index $H/lock.diff)
+git clone -q --filter=blob:none --sparse --no-checkout https://github.com/nichher/villa.git prev; (cd prev && git sparse-checkout set volume-cartographer vc_reader vc_object_store && git checkout -q 1e3b1d75ffe252198a6cb61215b1562be623d94b); cp -r prev new; (cd new && git apply $H/lock.diff)
 (cd prev/volume-cartographer && bash scripts/install_build_deps.sh minimal-build) > deps.log 2>&1 || { tail -20 deps.log; exit 1; }
 F="-G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++ -DBLA_VENDOR=OpenBLAS -DVC_BUILD_APPS=ON -DVC_BUILD_FLATBOI=OFF -DVC_BUILD_PYTHON=OFF -DVC_READER_ENABLE_CUDA=OFF"
 for t in new prev; do x=; T=OFF; [ $t = new ] && { T=ON; x="test_local_solve test_merger_sheet_lock test_growpatch_straight_loss"; }
