@@ -1,7 +1,7 @@
 """conv.py IN.npz OUT24.npz OUT9.npz VARS24 : the same pieces for the 2.4 um reader (s24.py) and the 9.6 um readers (r9.py). q=8 pieces come in 9.6 um voxels, q=20 pieces in 2.4 um voxels"""
 import sys,json,numpy as np
 i,a,b=sys.argv[1:4];mn=float(sys.argv[4]) if len(sys.argv)>4 else 0;Z=np.load(i);A={};B={};ma=[];mb=[]
-for n,m in enumerate(json.loads(str(Z['meta']))):
+for n,m in enumerate(sorted(json.loads(str(Z['meta'])),key=lambda m:m['z'][0] if m['q']==8 else 0)):
     if m['q']==8 and m['new']<mn:continue
     F=Z[m['id']+'/F'].astype(float);g=Z[m['id']+'/g']
     if m['q']==20:
