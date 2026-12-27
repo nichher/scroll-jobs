@@ -1,5 +1,5 @@
 # same numbers on every runner: one instruction set for BLAS, numpy and numba
-export OPENBLAS_CORETYPE=Haswell NPY_DISABLE_CPU_FEATURES="AVX512F AVX512CD AVX512_SKX AVX512_CLX AVX512_CNL AVX512_ICL AVX512_SPR" NUMBA_CPU_NAME=haswell PYTHONUNBUFFERED=1
+export OPENBLAS_CORETYPE=Haswell NPY_DISABLE_CPU_FEATURES="X86_V4 AVX512_ICL AVX512_SPR" NUMBA_CPU_NAME=haswell PYTHONUNBUFFERED=1
 P=https://vesuvius-challenge-open-data.s3.amazonaws.com/PHerc0139/representations/predictions/surfaces/20250728140407-surface-20260413222639-surface-m7-L0-th0.2.zarr
 ROOT=$HOME/fm; SRC=$ROOT/src; mkdir -p $ROOT
 get_source() { # pinned commit, no large files
