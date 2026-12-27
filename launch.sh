@@ -9,7 +9,7 @@ for r in 0 1 2; do o=$(jq -c --argjson r $r '.[$r] // empty' /tmp/of.json); [ -n
  for k in $(seq 20); do if [ "$(vastai show instance "$i" --raw 2>/dev/null | jq -r '.actual_status // empty')" = running ]; then
    [ -n "$a" ] || { vastai attach ssh "$i" "$(cat ~/.ssh/id_ed25519.pub)" > /dev/null 2>&1; a=1; sleep 4; }
    url=$(vastai ssh-url "$i" 2>/dev/null | tail -1); H=$(echo "$url" | sed -E 's#ssh://([^:]+):([0-9]+).*#\1#'); P=$(echo "$url" | sed -E 's#.*:([0-9]+)$#\1#'); ssh $O -p "$P" "$H" true 2>/dev/null && { ok=1; break; }; fi; sleep 7; done
- if [ -n "$ok" ]; then tar cf - -C job . | ssh $O -p "$P" "$H" 'mkdir -p /root/job/out && tar xf - -C /root/job && touch /root/job/READY' && scp $O -q -P "$P" remote_start.sh remote_pack.sh remote_guard.sh "$H:/root/" && g=$(ssh $O -p "$P" "$H" 'bash /root/remote_guard.sh; bash /root/remote_start.sh; sleep 2; pgrep -fc "bash run.sh"' | tr '\n' ' ') && echo "MACHINE $i $g"
+ if [ -n "$ok" ]; then tar cf - -C job . | ssh $O -p "$P" "$H" 'mkdir -p /root/job/out && tar xf - -C /root/job && touch /root/job/READY' && scp $O -q -P "$P" remote_start.sh remote_pack.sh remote_guard.sh "$H:/root/" && g=$(ssh $O -p "$P" "$H" 'bash /root/remote_guard.sh; bash /root/remote_start.sh; sleep 2; ps -eo args | grep -c "^bash [r]un.sh"' | tr '\n' ' ') && echo "MACHINE $i $g"
    case "${g:-}" in *key:200*guard2:[1-9]*) echo "MACHINE $i started, on its own"; exit 0;; *) echo "MACHINE $i guard not proven";; esac; fi
  vastai destroy instance "$i" -y > /dev/null 2>&1 || vastai destroy instance "$i" > /dev/null 2>&1; echo "MACHINE $i destroyed"; done
 exit 3
