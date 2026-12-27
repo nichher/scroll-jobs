@@ -9,7 +9,22 @@ if __name__ == '__main__':
     s = whole(sys.argv[1])
     if sys.argv[2] == 'solve':
         assert not s.missing('patches') and not s.missing('relations'), (s.missing('patches'), s.missing('relations'))
+        import numpy as np
+        for k in map(int, os.environ.get('EMPTY', '').split()):  # slabs left out: no patches, no relations
+            for kind in ('patches', 'relations'):
+                z = s.load(kind, k)
+                s.save(f'{kind}{k:03d}.npz', **{n: z[n][:0] for n in z.files})
         s.solve()
+    elif sys.argv[2] == 'turns':
+        import json
+        from part_c import BOX
+        from foliation.scroll import write_turns
+        out, rows, log = sys.argv[3], [], s.log
+        s.log = None
+        os.makedirs(out, exist_ok=True)
+        write_turns(s, out, 20.0, 100.0, 20000.0, 4, float(sys.argv[4]), log, rows)
+        json.dump(dict(prediction=s.path, origin=BOX[0], size=BOX[1], optimal=bool(s.load('layers', 0)['optimal']), pieces=rows), open(out + '/turns.json', 'w'), indent=1)
+        log(f'{len(rows)} surfaces of {len(set(r["turn"] for r in rows))} turns')
     else:
         for k in range(int(sys.argv[3]), min(int(sys.argv[4]), s.n - 1) + 1):
             t = time.time()

@@ -21,9 +21,12 @@ jobs:
           du -sh work; ls work/patches* | wc -l; ls work/relations* | wc -l; df -h / | tail -1
           export PROBE=$ROOT/res/probe_solve.jsonl
           find $ROOT/ours -name __pycache__ -prune -exec rm -r {} +
-          python $H/stage_c.py work solve > res/solve.log 2>&1 & p=$!
-          python $H/watch.py $p res/watch_solve.csv & (while kill -0 $p 2>/dev/null; do sleep 300; tail -1 res/solve.log; tail -1 res/watch_solve.csv; done) &
-          wait $p && rc=0 || rc=$?; tail -40 res/solve.log; [ $rc = 0 ]; sort -t, -k2n res/watch_solve.csv | tail -1
+          export EMPTY='0 1 2'; . $H/RUN_D
+          (while sleep 10; do echo "$(tail -1 res/watch_solve.csv) | $(tail -1 res/solve.log | cut -c1-120)"; done) & w=$!
+          echo 0 | sudo tee /proc/sys/vm/swappiness; sudo swapoff -a
+          sudo -E --preserve-env=PATH,PYTHONPATH systemd-run --scope -q -p MemoryMax=14G --uid=$(id -u) --gid=$(id -g) env "PATH=$PATH" "PYTHONPATH=$PYTHONPATH" python $H/stage_c.py work solve > res/solve.log 2>&1 & p=$!
+          python $H/watch.py $p res/watch_solve.csv &
+          wait $p && rc=0 || rc=$?; kill $w; tail -40 res/solve.log; [ $rc = 0 ]; sort -t, -k2n res/watch_solve.csv | tail -1
           tar c work/layers*.npz work/region.json | zstd -T0 -3 > out/layers.tar.zst; ls -la out
       - uses: actions/upload-artifact@v4
         if: always()

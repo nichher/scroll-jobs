@@ -3,6 +3,7 @@ set -eo pipefail
 cd $ROOT; mkdir -p res; for f in in/*.zst; do zstd -dc $f | tar x; rm $f; done
 cp -r $SRC/tests $SRC/bench $SRC/dev $SRC/README.md $SRC/pyproject.toml ours/
 export PYTHONPATH=$ROOT/ours
+python $H/look.py; mkdir -p res; mv look res/
 python $H/test_lean.py; python $H/test_warm.py $ROOT/ours/foliation; find $ROOT/ours -name __pycache__ -prune -exec rm -r {} +
 (cd ours && python -m pytest -q --deselect tests/test_install.py::test_installed_command 2>&1 | tail -6) | tee res/tests_ours.log
 gh run download 52143102357 -R nichher/scroll-jobs -n fm-A-res -D base

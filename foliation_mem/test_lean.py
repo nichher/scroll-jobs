@@ -1,4 +1,4 @@
-import sys; sys.path.insert(0,'/home/claude/scroll-jobs/foliation_mem/own/foliation')
+import os,sys,tempfile; os.environ['NUMBA_CACHE_DIR']=tempfile.mkdtemp(); sys.path.insert(0,os.path.join(os.path.dirname(os.path.abspath(__file__)),'own','foliation'))
 import numpy as np, lean, time
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components as cc, maximum_flow

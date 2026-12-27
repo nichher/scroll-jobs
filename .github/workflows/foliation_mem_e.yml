@@ -1,0 +1,36 @@
+name: Foliation memory E
+on:
+  push:
+    branches: [main]
+    paths: [foliation_mem/RUN_E]
+permissions:
+  contents: read
+  actions: read
+env: {GH_TOKEN: '${{ github.token }}'}
+jobs:
+  turns:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 1}
+      - run: |
+          . foliation_mem/common.sh; get_source; ours; export P SRC PYTHONPATH=$ROOT/ours; cd $ROOT; H=$GITHUB_WORKSPACE/foliation_mem; mkdir -p res
+          . $H/RUN_E   # D=run with layers and surfaces, OLD=earlier E run to go on from (or empty)
+          gh run download $D -R nichher/scroll-jobs -n fm-D-layers -D in; zstd -dc in/layers.tar.zst | tar x; rm -r in
+          for a in 0 6 12 18 24 30 36 42 48 54 60 66 72 78; do gh run download $D -R nichher/scroll-jobs -n fm-D-surf-$a -D in; zstd -dc in/s$a.tar.zst | tar x; rm -r in; done
+          if [ -n "$OLD" ]; then gh run download $OLD -R nichher/scroll-jobs -n fm-E-turns -D in; tar xf in/turns.tar; rm -r in; fi
+          du -sh work; ls work/surface* | wc -l; df -h / | tail -1
+          timeout 19200 python $H/stage_c.py work turns turns 12 > res/turns.log 2>&1 & p=$!
+          python $H/watch.py $p res/watch_turns.csv & (while kill -0 $p 2>/dev/null; do sleep 300; tail -1 res/turns.log; tail -1 res/watch_turns.csv; done) &
+          wait $p && rc=0 || rc=$?; tail -30 res/turns.log; sort -t, -k2n res/watch_turns.csv | tail -1; tar cf turns.tar turns; ls -la turns.tar; [ $rc = 0 ]
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: fm-E-turns, path: ~/fm/turns.tar, retention-days: 7, compression-level: 0}
+      - run: |
+          . foliation_mem/common.sh; export PYTHONPATH=$ROOT/ours; cd $ROOT
+          python $SRC/bench/bench.py traces data
+          python $SRC/bench/surfaces.py PHerc0139 data work ours=foliation:turns --json res/surf_whole.json | tee res/score_surf_whole.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: fm-E-res, path: ~/fm/res/, retention-days: 7}

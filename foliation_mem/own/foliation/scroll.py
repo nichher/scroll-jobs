@@ -515,6 +515,20 @@ class Scroll:
                 points=me,
             )
 
+    def nothing(s, k):
+        """The surface file of a slab without any."""
+        s.save(
+            f'surface{k:03d}.npz',
+            key=np.zeros(0, np.int64),
+            V=np.zeros((0, 3), np.float32),
+            n=np.zeros(0, np.float32),
+            ok=np.zeros(0, np.float32),
+            T=np.zeros((0, 3), np.int32),
+            first=0,
+            vat=np.zeros(1, int),
+            tat=np.zeros(1, int),
+        )
+
     # 4. winding field and level sets of every slab, thinned to one vertex per cell and turn
     def surface(s, k, h=8 / 3, cell=8, halo=64, spread=2.7):
         z0, z1 = s.slab * k, min(s.slab * (k + 1), s.shape[0])
@@ -532,6 +546,8 @@ class Scroll:
             up.append(l['up'][u])
             dn.append(l['dn'][u])
             sgn.append(r['sign'][u])
+        if not sum(map(len, C)):
+            return s.nothing(k)
         C, N, size, val, sheet, up, dn, sgn = map(np.concatenate, (C, N, lab, val, sheet, up, dn, sgn))
         pitch = float(l['pitch'])
         del p, l, r, c, u
@@ -597,18 +613,7 @@ class Scroll:
                 )
                 quads += len(Q)
         if not parts:
-            s.save(
-                f'surface{k:03d}.npz',
-                key=np.zeros(0, np.int64),
-                V=np.zeros((0, 3), np.float32),
-                n=np.zeros(0, np.float32),
-                ok=np.zeros(0, np.float32),
-                T=np.zeros((0, 3), np.int32),
-                first=0,
-                vat=np.zeros(1, int),
-                tat=np.zeros(1, int),
-            )
-            return
+            return s.nothing(k)
         key, V, m, ok, T = (np.concatenate(v) for v in zip(*parts))
         key, to = np.unique(key, return_inverse=True)
         m = np.bincount(to, m)
