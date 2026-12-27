@@ -14,6 +14,7 @@ import numpy as np
 from scipy.spatial import cKDTree
 from . import fibres, field, graph, io, lean, mesh, pipeline, relate
 from .solve import SCALE, Problem, cascade
+from .stored import Stored
 
 REACH, SIZES = 24.0, (96, 48, 24, 16)  # largest gap to bridge and group sizes, in voxels
 SECOND = 0.2  # weight of stacking relations of patches that only the second prediction has
@@ -533,26 +534,35 @@ class Scroll:
             sgn.append(r['sign'][u])
         C, N, size, val, sheet, up, dn, sgn = map(np.concatenate, (C, N, lab, val, sheet, up, dn, sgn))
         pitch = float(l['pitch'])
-        del p, l, r
+        del p, l, r, c, u
         e = np.zeros_like(N)
         e[np.arange(len(N)), np.abs(N).argmin(1)] = 1
         e -= N * np.einsum('ij,ij->i', e, N)[:, None]
         e /= np.linalg.norm(e, axis=1, keepdims=True) + 1e-9
         f = np.cross(N, e)
-        P = np.empty((9 * len(C), 3), np.float32)  # filled block by block: the same values without a float64 copy
+        # nine points stand for a patch (it is flat to 0.15 voxels), then the ghosts (see field.ghosts): one array for both readers
+        n, m = len(C), [np.nonzero(~up)[0], np.nonzero(~dn)[0]]
+        P = np.empty((9 * n + sum(map(len, m)), 3), np.float32)
+        w = np.empty(len(P), np.float32)
+        kind = np.float32 if 9 * n > 1 << 22 else np.float64  # what Axis.turn returned for all of them at once
         for t, (u, v) in enumerate((u, v) for u in (-1, 0, 1) for v in (-1, 0, 1)):
-            P[t * len(C) : (t + 1) * len(C)] = C + (spread * size)[:, None] * (u * e + v * f)
-        turn = np.tile(val, 9).astype(np.float32)  # a patch is flat to 0.15 voxels: nine points stand for it
-        w = turn + ((s.axis.turn(P) - turn + 0.5) % 1 - 0.5).astype(np.float32)
-        m = [~up, ~dn]
-        G = np.concatenate([C[q] + d * pitch / 2 * (N[q] * sgn[q][:, None]) for q, d in zip(m, (1, -1))]).astype(
-            np.float32
-        )
-        g = np.concatenate([val[q] + d / 2 for q, d in zip(m, (1, -1))]).astype(np.float32)  # see field.ghosts
+            q = P[t * n : (t + 1) * n]
+            for x in range(0, n, 1 << 20):
+                r = slice(x, x + (1 << 20))
+                q[r] = C[r] + (spread * size[r])[:, None] * (u * e[r] + v * f[r])
+                w[t * n : (t + 1) * n][r] = val[r] + (
+                    (s.axis.turn(q[r]).astype(kind) - val[r] + 0.5) % 1 - 0.5
+                ).astype(np.float32)
+        del e, f, size, up, dn
+        t = 9 * n
+        for q, d in zip(m, (1, -1)):
+            P[t : t + len(q)] = C[q] + d * pitch / 2 * (N[q] * sgn[q][:, None])
+            w[t : t + len(q)] = val[q] + d / 2
+            t += len(q)
+        del C, N, val, sgn, m, q
         P[:, 0] -= a
-        G[:, 0] -= a
-        F = field.Field(np.r_[P, G], np.r_[w, g], (b - a,) + s.shape[1:], h, halo=halo)
-        near = mesh.supporter(P, w, np.tile(sheet, 9))
+        F = field.Field(P, w, (b - a,) + s.shape[1:], h, halo=halo)
+        near = mesh.supporter(P[: 9 * n], w[: 9 * n], sheet)
         dims = [int(v // cell) + 2 for v in s.shape]
         parts = []
         quads = 0
@@ -630,7 +640,7 @@ class Scroll:
         K, V, w, ok, T, L = [], [], [], [], [], []
         at = 0
         for k in range(s.n):
-            d = s.load('surface', k)
+            d = Stored(s.file(f'surface{k:03d}.npz'))
             q = n - int(d['first'])
             vat, tat = d['vat'], d['tat']
             if not 0 <= q < len(tat) - 1 or tat[q + 1] == tat[q]:
