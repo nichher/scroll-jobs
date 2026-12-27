@@ -13,15 +13,18 @@ mkdir -p code out/maps /workspace/tools /workspace/easy2/0826; cp $J/code/* code
 [ -f code/libfollow.so ] || gcc -O3 -shared -fPIC -o code/libfollow.so code/follow.c
 L=$(LD_LIBRARY_PATH=/workspace/tools/ours ldd /workspace/tools/ours/vc_grow_seg_from_seed | grep 'not found' | sort -u); echo "missing libs: ${L:-none}"; [ -z "$L" ] || { echo STOP; exit 1; }; nproc; nvidia-smi --query-gpu=name --format=csv,noheader; date -u
 export W=/workspace/easy2 OPENBLAS_NUM_THREADS=1; B=$(cat $J/BAND); V=PHerc0826/volumes/20250821151701-9.362um-1.2m-113keV-masked.zarr; n=$(nproc); [ "$n" -gt 48 ] && n=48
-export GROW=/workspace/tools/ours/vc_grow_seg_from_seed; N=$(python3 -c "import json;print(len(json.load(open('code/pl_band$B.json'))['0826']['seeds']))"); k=0
-for ((a=0; a<N; a+=24)); do c=b${B}c$k; k=$((k+1)); [ -f out/$c.done ] && continue
- if [ ! -f out/s$c.npz ]; then
+export GROW=/workspace/tools/ours/vc_grow_seg_from_seed; N=$(python3 -c "import json;print(len(json.load(open('code/pl_band$B.json'))['0826']['seeds']))"); n=$(( $(nproc) )); m=$(free -g | awk '/Mem/{print int(($2-45)/2)}'); c_=$(cat /sys/fs/cgroup/cpu.max 2>/dev/null | awk '$1!="max"{print int($1/$2)}'); [ -n "$c_" ] && [ "$c_" -lt "$n" ] && n=$c_; [ "$n" -gt "$m" ] && n=$m; [ "$n" -gt 60 ] && n=60; echo "tracers $n"
+g=$(nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits | head -1); P=$(( g / 11000 )); [ "$P" -lt 1 ] && P=1; [ "$P" -gt 4 ] && P=4; echo "readers $P"
+# tracing on all cores, chunk after chunk
+( k=0; for ((a=0; a<N; a+=16)); do c=b${B}c$k; k=$((k+1)); [ -f out/$c.traced ] && continue
   python3 -c "
-import json;p=json.load(open('code/pl_band$B.json'));p['0826']['seeds']=p['0826']['seeds'][$a:$a+24];json.dump(p,open('code/pl_$c.json','w'))"
+import json;p=json.load(open('code/pl_band$B.json'));p['0826']['seeds']=p['0826']['seeds'][$a:$a+16];json.dump(p,open('code/pl_$c.json','w'))"
   for t in 1 2 3; do python3 -u code/trace9f.py code/pl_$c.json 1.0 $n > out/tr_$c.log 2>&1 && grep -q 'TRACE END' out/tr_$c.log && break; sleep 20; done
-  python3 code/newselk.py $c > out/sel_$c.log 2>&1; python3 code/select9.py $c $V 9.362 code/tr_$c.tar out/s$c.npz >> out/sel_$c.log 2>&1
- fi
- cp out/sel_$c.log out/tr_$c.log $J/out/
- [ -f out/s$c.npz ] && python3 -u code/r9.py out/s$c.npz out/maps dl/lift vars=out,in cap=2500 > out/r_$c.log 2>&1 && python3 code/count.py out/s$c.npz out/maps $J/out $c >> $J/out/counts.txt && touch out/$c.done; tail -n 1 out/r_$c.log; tail -n 1 out/sel_$c.log; date -u
-done
+  python3 code/newselk.py $c > out/sel_$c.log 2>&1; python3 code/select9.py $c $V 9.362 code/tr_$c.tar out/t$c.npz >> out/sel_$c.log 2>&1 && mv out/t$c.npz out/s$c.npz; cp out/sel_$c.log out/tr_$c.log $J/out/; touch out/$c.traced
+done; touch out/ALL_TRACED ) &
+# reading as soon as a chunk is traced
+while true; do W_=0; k=0; for ((a=0; a<N; a+=16)); do c=b${B}c$k; k=$((k+1)); [ -f out/$c.done ] && continue; [ -f out/$c.traced ] || { W_=1; continue; }
+  if [ -f out/s$c.npz ]; then ps_=; for ((p=0; p<P; p++)); do python3 -u code/r9.py out/s$c.npz out/maps dl/lift vars=out,in cap=2500 part=$p/$P > out/r_${c}_$p.log 2>&1 & ps_="$ps_ $!"; done; ok=1; for q in $ps_; do wait $q || ok=0; done
+    if [ $ok = 1 ]; then python3 code/count.py out/s$c.npz out/maps $J/out $c >> $J/out/counts.txt && touch out/$c.done; else W_=1; fi; else touch out/$c.done; fi; date -u; done
+  [ -f out/ALL_TRACED ] && [ $W_ = 0 ] && break; sleep 10; done
 date -u; echo JOB_END
