@@ -16,3 +16,5 @@ open(sys.argv[1], 'w').write(n)
 PY
   pip install -q -r $GITHUB_WORKSPACE/foliation_mem/requirements.txt; pip install -q --no-deps -e $SRC; pip freeze | grep -i -E 'numpy|scipy|numba|zarr' ; lscpu | grep 'Model name'; nproc; free -m; df -h / /mnt | cat
 }
+ours() { # our files laid over a copy of the pinned source
+  mkdir -p $ROOT/ours; cp -r $SRC/foliation $ROOT/ours/; cp $GITHUB_WORKSPACE/foliation_mem/own/foliation/*.py $ROOT/ours/foliation/; }

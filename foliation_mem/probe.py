@@ -62,8 +62,9 @@ def arrays(top=14, least=20e6):
 
 
 def wrap(owner, name, label=None, dump=False):
+    if not hasattr(owner, name):
+        return
     f = getattr(owner, name)
-    raw = owner.__dict__.get(name) if isinstance(owner, type) else None
     label = label or f'{getattr(owner, "__name__", owner)}.{name}'
 
     @functools.wraps(f)
@@ -93,12 +94,20 @@ def install():
         wrap(scroll.Scroll, n)
     for n in ('__init__', 'problem', 'sheets', 'solve'):
         wrap(scroll.Joint, n, dump=n != '__init__')
-    wrap(scroll.Block, '__init__')
+    if hasattr(scroll, 'Block'):
+        wrap(scroll.Block, '__init__')
+    if hasattr(scroll, 'relate'):
+        wrap(scroll.relate.Block, '__init__')
+        for n in ('relations', 'aggregate', 'gap_edges', '_orient', '_signed_neighbours'):
+            wrap(scroll.relate, n)
     wrap(scroll, 'merge')
     wrap(scroll, 'cascade')
     for n in ('contract', 'warm', 'best_move', 'solve'):
         wrap(solve.Problem, n, dump=True)
     wrap(solve, 'mincut', dump=True)
+    if hasattr(solve, 'lean'):
+        for n in ('best_move', 'contract', 'cascade'):
+            wrap(solve.lean, n)
     for n in ('assemble', 'gap_edges', '_orient', '_agg'):
         if hasattr(graph, n):
             wrap(graph, n, dump=n in ('gap_edges', '_orient'))
