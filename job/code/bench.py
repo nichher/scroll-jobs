@@ -112,7 +112,7 @@ def main():
         s = S[i]; sc, um = s['s'], SC[s['s']][1]; n, env, pp = PROG[prog]; d = ROOT / 'run' / tag; shutil.rmtree(d, ignore_errors=True); d.mkdir(parents=True)
         q = dict(mode='seed', normal_grid_path=str(ROOT / sc / 'g'), generations=gens, thread_limit=th, voxelsize=um, cache_size=1000000000, min_area_cm=0, z_min=box[sc][0][0] + 14, z_max=box[sc][0][1] - 14, **pp); (d / 'p.json').write_text(json.dumps(q)); t0 = time.time()
         with open(d / 'log', 'w') as f:
-            p = subprocess.Popen([str(TOOLS / n / 'vc_grow_seg_from_seed'), '-v', str(ROOT / sc / 'v.zarr'), '-t', str(d), '-p', str(d / 'p.json'), '--rng-seed', str(rng), '--seed', *[str(a) for a in s['zyx'][::-1]]], stdout=f, stderr=f, env=dict(os.environ, OMP_NUM_THREADS=str(th), OPENBLAS_NUM_THREADS='1', **env))
+            p = subprocess.Popen([str(TOOLS / n / 'vc_grow_seg_from_seed'), '-v', str(ROOT / sc / 'v.zarr'), '-t', str(d), '-p', str(d / 'p.json'), '--rng-seed', str(rng), '--seed', *[str(a) for a in s['zyx'][::-1]]], stdout=f, stderr=f, env=dict(os.environ, LD_LIBRARY_PATH=str(TOOLS / n), OMP_NUM_THREADS=str(th), OPENBLAS_NUM_THREADS='1', **env))
             w = threading.Timer(3600, p.kill); w.start(); _, code, ru = os.wait4(p.pid, 0); w.cancel()
         x = dict(t=tag, part=part, i=i, s=sc, kind=s['kind'], prog=prog, rng=rng, rep=rep, gens=gens, th=th, par=par, code=code, sec=round(time.time() - t0, 2), cpu=round(ru.ru_utime + ru.ru_stime, 2), rss=round(ru.ru_maxrss / 1e6, 3), at=round(t0))
         room.acquire(); pool.submit(post, x, str(d), s['zyx']).add_done_callback(lambda f: keep(f, x))
@@ -128,7 +128,7 @@ def main():
         L = [('A', i, p, q, 0, 50, 1, PAR) for i in order[b:b + 10] for p in PROG for q in (1, 2, 3)]; r.shuffle(L); A += L
     few = [i for s in SC for i in [x['i'] for x in S if x['s'] == s and x['kind'] == 'random'][:2]]
     B = [('B', i, p, 1, k, 50, 1, 8) for k in range(3) for i in few for p in PROG]; r.shuffle(B); C = [('C', i, p, 1, 0, 100, 1, PAR) for i in few for p in PROG]; r.shuffle(C); D = [('D', i, p, 1, 0, 50, 8, 4) for i in few for p in PROG]; r.shuffle(D)
-    for name, L, w in (('B', B, 8), ('D', D, 4), ('A', A, PAR), ('C', C, min(PAR, 40))):
+    for name, L, w in (('A', A, PAR), ('B', B, 8), ('D', D, 4), ('C', C, min(PAR, 40))):
         t = time.time(); say('part', name, len(L), 'runs,', w, 'at once')
         with cf.ThreadPoolExecutor(w) as ex: list(ex.map(run, L))
         [room.acquire() for _ in range(4 * nw)]; [room.release() for _ in range(4 * nw)]

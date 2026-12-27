@@ -29,3 +29,7 @@ adeb2cd45687aacd4615dfc9574c710e4b738b8a1efedcf7bd36db711f695314  code/trace.py
 Addendum 2026-12-27T03:27:37Z, before any run was done: the first machine (68245903) got only 2 MB/s from the data store and was given up; no trace was started on it. run.sh now loads the data while the programs are built (same seeds, programs, measures, rules). New run.sh 8febc686218166826f8a75517220b0abf388b90a58906c13e9c6d6ed4c26905e
 
 Addendum 2026-12-27T04:25:35Z, no result seen: a new money limit (stop when the shared credit reaches 24.70) may cut the run short. Only the order of the parts changes: A first (its seed order is unchanged), then B, D, C as far as the money goes. A second machine (68251811) was outbid during set-up without a result; this run is on 68254832.
+
+Addendum 2026-12-27T04:37:02Z, no result seen: the money limit was raised; the full test is meant to run again. The order stays A, B, D, C.
+
+Addendum 2026-12-27T04:38:41Z: the first start at 04:30Z is void: all 2450 calls, of every program, ended at once because the programs' own libraries had not been copied beside them (my set-up error; no surface was made). bench.py now sets the library path, run.sh copies the libraries and checks them. Nothing else changed. bench.py e54599f4c459343be86ad74a7cd482b9e74454f368bfa4906038055bd8e6c01b, run.sh 05e829c3a5fb74d6553d23d4713f5636cb5a20448cf31db11581d191b9d45f86
