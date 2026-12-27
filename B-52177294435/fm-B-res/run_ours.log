@@ -1,0 +1,165 @@
+[   77.1s] direction of winding: -1 (the other one contradicts the data 15.6% more)
+[   93.0s] slab 1/19: relations
+[  112.1s] slab 2/19: relations
+[  132.0s] slab 3/19: relations
+[  151.2s] slab 4/19: relations
+[  169.0s] slab 5/19: relations
+[  186.8s] slab 6/19: relations
+[  206.9s] slab 7/19: relations
+[  225.0s] slab 8/19: relations
+[  243.3s] slab 9/19: relations
+[  262.0s] slab 10/19: relations
+[  281.9s] slab 11/19: relations
+[  301.3s] slab 12/19: relations
+[  322.0s] slab 13/19: relations
+[  341.9s] slab 14/19: relations
+[  361.6s] slab 15/19: relations
+[  381.1s] slab 16/19: relations
+[  401.6s] slab 17/19: relations
+[  422.9s] slab 18/19: relations
+[  442.7s] slab 19/19: relations
+[  476.4s] 19 slabs, 2385277 groups of patches, 14902944 relations
+[  477.9s] groups up to 384 voxels: 1642441 nodes, 9303093 relations
+[  598.1s] groups up to 192 voxels: 1677110 nodes, 9555618 relations
+[  702.6s] all relations: 17 cuts, optimal: True
+[  795.7s] solved, certified optimal: True
+[  900.9s] slab 1/19: 39216873 quads, 4389385 vertices kept
+[ 1007.4s] slab 2/19: 38213862 quads, 4349653 vertices kept
+[ 1116.7s] slab 3/19: 37962173 quads, 4316243 vertices kept
+[ 1221.2s] slab 4/19: 35089053 quads, 3997761 vertices kept
+[ 1323.5s] slab 5/19: 34724069 quads, 3951082 vertices kept
+[ 1424.2s] slab 6/19: 33478433 quads, 3818603 vertices kept
+[ 1525.9s] slab 7/19: 33720017 quads, 3840636 vertices kept
+[ 1626.6s] slab 8/19: 32391597 quads, 3692803 vertices kept
+[ 1725.9s] slab 9/19: 31189950 quads, 3554086 vertices kept
+[ 1825.4s] slab 10/19: 29796547 quads, 3397793 vertices kept
+[ 1925.4s] slab 11/19: 29636231 quads, 3376351 vertices kept
+[ 2030.5s] slab 12/19: 31392165 quads, 3574493 vertices kept
+[ 2136.0s] slab 13/19: 34304978 quads, 3903029 vertices kept
+[ 2243.3s] slab 14/19: 36412254 quads, 4141441 vertices kept
+[ 2351.9s] slab 15/19: 38022681 quads, 4326327 vertices kept
+[ 2459.9s] slab 16/19: 36639029 quads, 4176567 vertices kept
+[ 2569.6s] slab 17/19: 36655147 quads, 4178270 vertices kept
+[ 2679.8s] slab 18/19: 36316812 quads, 4138718 vertices kept
+[ 2780.5s] slab 19/19: 39817283 quads, 4527201 vertices kept
+[ 2842.0s] turn 62: 3 pieces, 59.0 million square voxels
+[ 2887.4s] turn 63: 1 pieces, 40.9 million square voxels
+[ 2928.9s] turn 64: 2 pieces, 39.1 million square voxels
+[ 2983.1s] turn 61: 13 pieces, 44.0 million square voxels
+[ 3024.3s] turn 65: 3 pieces, 38.5 million square voxels
+[ 3061.3s] turn 66: 4 pieces, 35.7 million square voxels
+[ 3115.0s] turn 60: 8 pieces, 43.3 million square voxels
+[ 3171.7s] turn 59: 4 pieces, 45.8 million square voxels
+[ 3205.4s] turn 67: 6 pieces, 33.2 million square voxels
+[ 3242.4s] turn 68: 2 pieces, 36.1 million square voxels
+[ 3297.3s] turn 58: 3 pieces, 43.8 million square voxels
+[ 3329.6s] turn 69: 5 pieces, 33.0 million square voxels
+[ 3381.3s] turn 57: 4 pieces, 42.5 million square voxels
+[ 3430.1s] turn 56: 5 pieces, 41.9 million square voxels
+[ 3485.0s] turn 55: 1 pieces, 43.3 million square voxels
+[ 3518.1s] turn 70: 3 pieces, 33.1 million square voxels
+[ 3573.4s] turn 54: 3 pieces, 43.5 million square voxels
+[ 3620.4s] turn 53: 5 pieces, 39.6 million square voxels
+[ 3681.8s] turn 52: 2 pieces, 42.9 million square voxels
+[ 3682.0s] turn 119: 1 pieces, 0.0 million square voxels
+[ 3711.8s] turn 71: 6 pieces, 30.0 million square voxels
+[ 3712.6s] turn 118: 5 pieces, 0.8 million square voxels
+[ 3713.3s] turn 1: 3 pieces, 0.8 million square voxels
+[ 3713.5s] turn 0: 2 pieces, 0.2 million square voxels
+[ 3762.7s] turn 51: 2 pieces, 41.2 million square voxels
+[ 3763.8s] turn 2: 3 pieces, 1.2 million square voxels
+[ 3820.8s] turn 50: 1 pieces, 41.7 million square voxels
+[ 3822.0s] turn 117: 4 pieces, 1.4 million square voxels
+[ 3852.5s] turn 72: 6 pieces, 31.1 million square voxels
+[ 3855.1s] turn 3: 1 pieces, 2.9 million square voxels
+[ 3909.6s] turn 49: 1 pieces, 41.0 million square voxels
+[ 3912.3s] turn 115: 2 pieces, 2.3 million square voxels
+[ 3914.8s] turn 116: 2 pieces, 2.1 million square voxels
+[ 3968.3s] turn 48: 1 pieces, 40.8 million square voxels
+[ 3971.9s] turn 4: 2 pieces, 3.9 million square voxels
+[ 4024.2s] turn 47: 1 pieces, 39.8 million square voxels
+[ 4027.6s] turn 114: 1 pieces, 3.0 million square voxels
+[ 4032.5s] turn 5: 1 pieces, 5.3 million square voxels
+[ 4049.1s] turn 73: 9 pieces, 25.6 million square voxels
+[ 4052.5s] turn 113: 2 pieces, 3.4 million square voxels
+[ 4058.0s] turn 6: 1 pieces, 5.9 million square voxels
+[ 4103.8s] turn 46: 3 pieces, 39.3 million square voxels
+[ 4111.1s] turn 8: 1 pieces, 7.4 million square voxels
+[ 4115.2s] turn 111: 3 pieces, 3.6 million square voxels
+[ 4118.2s] turn 112: 2 pieces, 3.1 million square voxels
+[ 4124.7s] turn 7: 1 pieces, 6.7 million square voxels
+[ 4159.1s] turn 45: 1 pieces, 39.1 million square voxels
+[ 4163.7s] turn 109: 2 pieces, 3.9 million square voxels
+[ 4167.7s] turn 110: 3 pieces, 3.5 million square voxels
+[ 4210.2s] turn 44: 1 pieces, 37.6 million square voxels
+[ 4235.1s] turn 74: 5 pieces, 25.6 million square voxels
+[ 4239.7s] turn 107: 1 pieces, 4.5 million square voxels
+[ 4244.0s] turn 108: 2 pieces, 4.3 million square voxels
+[ 4252.8s] turn 9: 2 pieces, 8.2 million square voxels
+[ 4271.3s] turn 43: 1 pieces, 32.5 million square voxels
+[ 4280.6s] turn 10: 1 pieces, 9.2 million square voxels
+[ 4323.4s] turn 42: 1 pieces, 37.2 million square voxels
+[ 4334.0s] turn 11: 1 pieces, 10.2 million square voxels
+[ 4340.0s] turn 106: 2 pieces, 5.3 million square voxels
+[ 4370.3s] turn 41: 1 pieces, 36.3 million square voxels
+[ 4375.9s] turn 105: 2 pieces, 5.4 million square voxels
+[ 4392.8s] turn 75: 11 pieces, 23.1 million square voxels
+[ 4399.0s] turn 101: 2 pieces, 5.9 million square voxels
+[ 4411.7s] turn 12: 5 pieces, 11.6 million square voxels
+[ 4418.5s] turn 102: 1 pieces, 6.0 million square voxels
+[ 4424.4s] turn 103: 1 pieces, 5.6 million square voxels
+[ 4430.1s] turn 104: 1 pieces, 5.5 million square voxels
+[ 4439.2s] turn 40: 2 pieces, 34.9 million square voxels
+[ 4446.2s] turn 98: 3 pieces, 6.4 million square voxels
+[ 4453.4s] turn 99: 3 pieces, 6.9 million square voxels
+[ 4460.2s] turn 100: 3 pieces, 6.5 million square voxels
+[ 4477.3s] turn 39: 1 pieces, 32.0 million square voxels
+[ 4484.4s] turn 96: 4 pieces, 6.9 million square voxels
+[ 4491.1s] turn 97: 2 pieces, 6.5 million square voxels
+[ 4515.2s] turn 38: 3 pieces, 32.0 million square voxels
+[ 4523.8s] turn 95: 4 pieces, 7.8 million square voxels
+[ 4537.3s] turn 76: 10 pieces, 22.7 million square voxels
+[ 4545.5s] turn 93: 7 pieces, 7.9 million square voxels
+[ 4553.2s] turn 94: 5 pieces, 7.6 million square voxels
+[ 4567.9s] turn 37: 3 pieces, 28.6 million square voxels
+[ 4582.9s] turn 13: 2 pieces, 14.5 million square voxels
+[ 4587.1s] turn 77: 10 pieces, 19.8 million square voxels
+[ 4592.1s] turn 91: 8 pieces, 8.9 million square voxels
+[ 4599.9s] turn 92: 7 pieces, 7.4 million square voxels
+[ 4624.2s] turn 36: 12 pieces, 32.0 million square voxels
+[ 4643.3s] turn 78: 11 pieces, 19.1 million square voxels
+[ 4644.8s] turn 16: 2 pieces, 18.1 million square voxels
+[ 4666.5s] turn 17: 1 pieces, 18.7 million square voxels
+[ 4673.1s] turn 35: 2 pieces, 27.4 million square voxels
+[ 4677.0s] turn 87: 8 pieces, 10.4 million square voxels
+[ 4685.8s] turn 88: 9 pieces, 9.2 million square voxels
+[ 4705.1s] turn 15: 2 pieces, 17.2 million square voxels
+[ 4715.0s] turn 89: 9 pieces, 9.8 million square voxels
+[ 4715.0s] turn 34: 2 pieces, 31.4 million square voxels
+[ 4733.1s] turn 14: 7 pieces, 16.0 million square voxels
+[ 4749.8s] turn 33: 1 pieces, 29.6 million square voxels
+[ 4756.3s] turn 18: 1 pieces, 19.9 million square voxels
+[ 4766.5s] turn 79: 10 pieces, 17.4 million square voxels
+[ 4767.3s] turn 85: 9 pieces, 11.2 million square voxels
+[ 4778.8s] turn 86: 9 pieces, 11.3 million square voxels
+[ 4788.8s] turn 90: 11 pieces, 9.9 million square voxels
+[ 4808.5s] turn 32: 1 pieces, 30.5 million square voxels
+[ 4833.6s] turn 20: 1 pieces, 21.5 million square voxels
+[ 4844.4s] turn 31: 2 pieces, 29.1 million square voxels
+[ 4860.8s] turn 19: 1 pieces, 21.3 million square voxels
+[ 4880.5s] turn 30: 2 pieces, 29.2 million square voxels
+[ 4882.5s] turn 21: 1 pieces, 19.9 million square voxels
+[ 4895.8s] turn 84: 8 pieces, 12.7 million square voxels
+[ 4897.4s] turn 80: 8 pieces, 17.2 million square voxels
+[ 4922.3s] turn 22: 1 pieces, 21.2 million square voxels
+[ 4928.9s] turn 29: 1 pieces, 26.7 million square voxels
+[ 4935.7s] turn 83: 14 pieces, 13.6 million square voxels
+[ 4963.8s] turn 28: 1 pieces, 27.2 million square voxels
+[ 4966.3s] turn 23: 1 pieces, 23.8 million square voxels
+[ 4996.5s] turn 24: 2 pieces, 24.6 million square voxels
+[ 4999.5s] turn 27: 3 pieces, 27.6 million square voxels
+[ 5015.3s] turn 81: 10 pieces, 16.0 million square voxels
+[ 5047.5s] turn 25: 2 pieces, 25.6 million square voxels
+[ 5049.4s] turn 26: 2 pieces, 26.5 million square voxels
+[ 5062.9s] turn 82: 12 pieces, 15.3 million square voxels
+447 surfaces of 120 turns written to turns in 5063 s

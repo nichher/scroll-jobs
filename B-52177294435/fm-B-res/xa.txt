@@ -1,0 +1,26 @@
+patches000.npz C float32 (2728063, 3) 50d71f9b9d8c3182f9b92aec
+patches000.npz N float32 (2728063, 3) 5a9616af640277380e75aa07
+patches000.npz ci int32 (10788859,) 65c14bd4160a78fd9d759f0d
+patches000.npz cj int32 (10788859,) 56c5c2463865f2f1973a2281
+patches000.npz cn float32 (10788859,) ccab488a1d80c166cd0b5275
+patches000.npz cnt uint16 (2728063,) 5ea4430cc7b7b1ce2566bb45
+patches000.npz ext int64 (84317,) a09a31ec59e6034a18f041c5
+patches000.npz hd float32 (11853111,) 9cb0e981ef3084fa1d2e220e
+patches000.npz hi int32 (11853111,) 2b1a5aa06ffed2ac2880942f
+patches000.npz hj int32 (11853111,) d9074deb51602ba3f24347f4
+patches000.npz hn uint8 (11853111,) 7a5d615c338db4b197140845
+patches000.npz hs int8 (11853111,) 43b8e035eb2b2e9d8ed3b395
+patches000.npz key int64 (2728063,) f296c0d3255e8aa668abd43c
+patches012.npz C float32 (2810982, 3) 9a9d56e5caeb77ae191ae44e
+patches012.npz N float32 (2810982, 3) daa5828a6ff65148778e05dc
+patches012.npz ci int32 (11237915,) 05eebb3acc653f0d292a161f
+patches012.npz cj int32 (11237915,) d4b278fa93b053225791d45e
+patches012.npz cn float32 (11237915,) ffba31e1ce809fe498bc0736
+patches012.npz cnt uint16 (2810982,) 9b6bcfcee5dd579516f45399
+patches012.npz ext int64 (154590,) eb77b47ffafff1bb193b8673
+patches012.npz hd float32 (12202358,) f15a9ef48043b1b3694ec7c6
+patches012.npz hi int32 (12202358,) 5882dc41abfd6fa865af1e72
+patches012.npz hj int32 (12202358,) 2cc25ca0b57b560f1a213751
+patches012.npz hn uint8 (12202358,) 87630edfa80d1ebc98254c8e
+patches012.npz hs int8 (12202358,) f259a1a61f6b1e50fc076206
+patches012.npz key int64 (2810982,) 5859b6991d27355734871b70
