@@ -3,8 +3,6 @@ on:
   push:
     branches: [main]
     paths: [threads2/RUN]
-  schedule:
-    - cron: '37 */3 * * *'
 permissions:
   contents: write
 concurrency: {group: threads2, cancel-in-progress: false}
