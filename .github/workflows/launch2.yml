@@ -1,0 +1,19 @@
+name: Launch2
+on:
+  push:
+    branches: [main]
+    paths: [launch2.conf]
+permissions:
+  contents: read
+jobs:
+  c:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 1}
+      - env:
+          VAST_API_KEY: ${{ secrets.VAST_API_KEY }}
+        run: |
+          pip install -q vastai==1.14.0; vastai set api-key "$VAST_API_KEY" > /dev/null
+          timeout 560 bash launch2.sh
