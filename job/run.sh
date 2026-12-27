@@ -15,6 +15,7 @@ L=$(LD_LIBRARY_PATH=/workspace/tools/ours ldd /workspace/tools/ours/vc_grow_seg_
 export W=/workspace/easy2 OPENBLAS_NUM_THREADS=1; B=$(cat $J/BAND); V=PHerc0826/volumes/20250821151701-9.362um-1.2m-113keV-masked.zarr; n=$(nproc); [ "$n" -gt 48 ] && n=48
 export GROW=/workspace/tools/ours/vc_grow_seg_from_seed; N=$(python3 -c "import json;print(len(json.load(open('code/pl_band$B.json'))['0826']['seeds']))"); n=$(( $(nproc) )); m=$(free -g | awk '/Mem/{print int(($2-45)/2)}'); c_=$(cat /sys/fs/cgroup/cpu.max 2>/dev/null | awk '$1!="max"{print int($1/$2)}'); [ -n "$c_" ] && [ "$c_" -lt "$n" ] && n=$c_; [ "$n" -gt "$m" ] && n=$m; [ "$n" -gt 60 ] && n=60; echo "tracers $n"
 g=$(nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits | head -1); P=$(( g / 11000 )); [ "$P" -lt 1 ] && P=1; [ "$P" -gt 4 ] && P=4; echo "readers $P"
+( while true; do sleep 60; mkdir -p $J/out/logs; for l in out/*.log; do tail -c 3000 "$l" > $J/out/logs/$(basename $l); done; { date -u; uptime; free -g | sed -n 2p; nvidia-smi --query-gpu=utilization.gpu,memory.used --format=csv,noheader; ls out/maps | wc -l; du -sm /workspace/easy2; } > $J/out/logs/now.txt 2>&1; done ) &
 # tracing on all cores, chunk after chunk
 ( k=0; for ((a=0; a<N; a+=16)); do c=b${B}c$k; k=$((k+1)); [ -f out/$c.traced ] && continue
   python3 -c "
