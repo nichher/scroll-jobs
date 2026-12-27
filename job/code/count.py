@@ -1,7 +1,7 @@
 """count.py PIECES.npz MAPDIR OUTDIR TAG : frozen stroke/cluster count (fa_frozen.py: comps; cl.py: window 6 x 11 mm) for every map, both orders; small maps and coarse geometry of all, full data of maps with a cluster >= 4"""
 import sys,json,os,numpy as np
 from scipy import ndimage as nd
-f,D,O,t=sys.argv[1:];src=open(os.path.dirname(os.path.abspath(__file__))+'/fa_frozen.py').read();ns={'np':np,'nd':nd};exec('px=2*9.362/1000\n'+src[src.index('def comps'):src.index('R={}')],ns);px=2*9.362/1000;Z=np.load(f);R={};G={};S={};K=[]
+f,D,O,t=sys.argv[1:];src=open(os.path.dirname(os.path.abspath(__file__))+'/fa_frozen.py').read();ns={'np':np,'nd':nd};UM=float(os.environ['UM']);exec(f'px=2*{UM}/1000\n'+src[src.index('def comps'):src.index('R={}')],ns);px=2*UM/1000;Z=np.load(f);R={};G={};S={};K=[]
 for m in json.loads(str(Z['meta'])):
     i=m['id'];F=Z[i+'/F'];G[i]=F[::4,::4];hot=False
     for o in('out','in'):
