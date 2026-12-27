@@ -9,7 +9,6 @@ one minimum cut (Bioucas-Dias & Valadao, PUMA).  The flow of each cut is carried
 
 import numpy as np
 from scipy.sparse import coo_matrix, diags
-from scipy.sparse.csgraph import connected_components
 from scipy.sparse.linalg import cg
 from . import lean
 
@@ -60,18 +59,26 @@ class Problem:
         """IRLS on the real relaxation, rounded."""
         m = self.m
         x = np.zeros(m) if x is None else x.astype(float)
-        nc, comp = connected_components(coo_matrix((np.ones(len(self.i)), (self.i, self.j)), (m, m)), directed=False)
+        row, col = np.r_[self.i, self.j], np.r_[self.j, self.i]
         w = np.maximum(self.lo, self.hi) / SCALE
         for it in range(iters):
-            r = x[self.j] - x[self.i] - self.d
             if it:
+                r = x[self.j] - x[self.i]
+                r -= self.d
                 w = np.where(r < 0, self.lo, self.hi) / SCALE / np.maximum(np.abs(r), 0.05) + 1e-6
-            A = coo_matrix((np.r_[w, w], (np.r_[self.i, self.j], np.r_[self.j, self.i])), (m, m)).tocsr()
+                del r
+            A = coo_matrix((np.r_[w, w], (row, col)), (m, m)).tocsr()
             dg = np.asarray(A.sum(1)).ravel() + 1e-6
-            rhs = np.bincount(self.j, w * self.d, m) - np.bincount(self.i, w * self.d, m)
+            w *= self.d
+            rhs = np.bincount(self.j, w, m) - np.bincount(self.i, w, m)
+            del w
             L = diags(dg) - A
-            M = diags(1 / dg)
-            x, _ = cg(L, rhs, x0=x, rtol=1e-3, maxiter=300, M=M)
+            del A
+            x, _ = cg(L, rhs, x0=x, rtol=1e-3, maxiter=300, M=diags(1 / dg))
+            del L, rhs, dg
+        del row, col
+        comp = lean.components(m, self.i, self.j)
+        nc = int(comp.max()) + 1
         x -= np.bincount(comp, x, nc)[comp] / np.maximum(np.bincount(comp, minlength=nc)[comp], 1)
         return x
 

@@ -488,3 +488,20 @@ def merge(n, i, j, d, w):
     out = np.empty(u, np.int32), np.empty(u, np.int32), np.empty(u, np.int16), np.empty(u, bool), np.empty(u, np.float32)
     _merge_sum(i, j, d, w, o, ptr, *out)
     return out[0], out[1], narrow(out[2], np.int8, np.int16), out[3], out[4]
+
+
+def components(m, i, j):
+    """Connected components of all relations."""
+    p = np.empty(m, np.int32)
+    _join_all(i, j, p)
+    _number(p)
+    return p
+
+
+@nb.njit(cache=True)
+def _join_all(i, j, p):
+    for v in range(len(p)):
+        p[v] = v
+    for e in range(len(i)):
+        _join(p, i[e], j[e])
+    _flatten(p)

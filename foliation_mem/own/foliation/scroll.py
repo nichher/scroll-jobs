@@ -8,6 +8,7 @@ import argparse
 import hashlib
 import json
 import os
+import shutil
 import time
 from functools import partial
 import numpy as np
@@ -728,6 +729,44 @@ def _write(a):
     return rows
 
 
+def write_turns(s, out, step, fill, min_area, workers, memory, log, rows):
+    """All turns, the largest first, as many at once as fit into `memory` GB. A turn that is written already is kept (out/rows)."""
+    from multiprocessing import get_context
+
+    size = dict.fromkeys(s.turns(), 0)
+    for k in range(s.n):
+        d = Stored(s.file(f'surface{k:03d}.npz'))
+        vat, first = np.asarray(d['vat']), int(d['first'])
+        for q in range(len(vat) - 1):
+            if first + q in size:
+                size[first + q] += int(vat[q + 1] - vat[q])
+    of = f'{s.load("layers", 0)["points"]} {s.path} {s.origin} {s.shape} {step} {fill} {min_area}'  # results of other settings are not reused
+    done, folder = {}, os.path.join(out, 'rows-' + hashlib.sha256(of.encode()).hexdigest()[:12])
+    os.makedirs(folder, exist_ok=True)
+    for n in size:
+        if os.path.exists(f := os.path.join(folder, f'{n}.json')):
+            done[n] = json.load(open(f))
+    need = lambda n: 0.3 + 3.6e-6 * size[n] * max(1.0, np.log2(max(size[n], 2)) / 19)  # GB, measured on turns of 0.05 to 0.65 million vertices
+    todo = sorted((n for n in size if n not in done), key=lambda n: -size[n])
+    busy = {}
+    with get_context('spawn').Pool(workers, maxtasksperchild=4) as pool:
+        while todo or busy:
+            for n in list(todo):
+                if len(busy) < workers and (not busy or sum(map(need, busy)) + need(n) <= memory):
+                    busy[n] = pool.apply_async(_write, ((s, n, out, step, fill, min_area),))
+                    todo.remove(n)
+            for n in [n for n, r in busy.items() if r.ready()]:
+                r = done[n] = busy.pop(n).get()
+                with open(os.path.join(folder, f'part{n}'), 'w') as f:
+                    json.dump(r, f)
+                os.replace(f.name, os.path.join(folder, f'{n}.json'))
+                r and log(f'turn {n}: {len(r)} pieces, {sum(q["area_vox2"] for q in r) / 1e6:.1f} million square voxels')
+            time.sleep(0.05)
+    for n in sorted(done):
+        rows += done[n]
+    shutil.rmtree(folder)
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(
         prog='foliation-scroll',
@@ -780,6 +819,7 @@ def main(argv=None):
     )
     p.add_argument('--fill', type=float, default=100.0, help='close holes up to about twice this radius, in voxels')
     p.add_argument('--min-area', type=float, default=20000.0, help='drop smaller pieces, in square voxels')
+    p.add_argument('--memory', type=float, default=12.0, help='GB that writing the turns may use; a turn larger than that is written alone')
     p.add_argument('--tidy', action='store_true', help='remove raw relations from the work directory as soon as no stage needs them')
     p.add_argument('--step', type=float, default=20.0, help='voxels between tifxyz nodes')
     a = p.parse_args(argv)
@@ -806,14 +846,7 @@ def main(argv=None):
     log, s.log = s.log, None  # the rest of `s` is sent to the workers
     os.makedirs(a.out, exist_ok=True)
     rows = []
-    from multiprocessing import get_context
-
-    with get_context('spawn').Pool(min(a.workers, 3), maxtasksperchild=4) as pool:
-        for r in pool.imap(_write, [(s, n, a.out, a.step, a.fill, a.min_area) for n in s.turns()]):
-            rows += r
-            r and log(
-                f'turn {r[0]["turn"]}: {len(r)} pieces, {sum(q["area_vox2"] for q in r) / 1e6:.1f} million square voxels'
-            )
+    write_turns(s, a.out, a.step, a.fill, a.min_area, a.workers, a.memory, log, rows)
     with open(os.path.join(a.out, 'turns.json'), 'w') as f:
         json.dump(
             dict(

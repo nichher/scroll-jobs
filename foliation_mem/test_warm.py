@@ -1,0 +1,24 @@
+import sys,types,importlib.util
+d=sys.argv[1]
+pk=types.ModuleType('q');pk.__path__=[d];sys.modules['q']=pk
+import numpy as np, importlib
+solve=importlib.import_module('q.solve')
+from scipy.sparse import coo_matrix,diags
+from scipy.sparse.csgraph import connected_components
+from scipy.sparse.linalg import cg
+S=20000
+def ref(p,iters=12,x=None):
+    m=p.m;x=np.zeros(m) if x is None else x.astype(float);i,j,d,lo,hi=(v.astype(np.int64) for v in (p.i,p.j,p.d,p.lo,p.hi))
+    nc,c=connected_components(coo_matrix((np.ones(len(i)),(i,j)),(m,m)),directed=False);w=np.maximum(lo,hi)/S
+    for it in range(iters):
+        r=x[j]-x[i]-d
+        if it: w=np.where(r<0,lo,hi)/S/np.maximum(np.abs(r),.05)+1e-6
+        A=coo_matrix((np.r_[w,w],(np.r_[i,j],np.r_[j,i])),(m,m)).tocsr();dg=np.asarray(A.sum(1)).ravel()+1e-6
+        rhs=np.bincount(j,w*d,m)-np.bincount(i,w*d,m);x,_=cg(diags(dg)-A,rhs,x0=x,rtol=1e-3,maxiter=300,M=diags(1/dg))
+    x-=np.bincount(c,x,nc)[c]/np.maximum(np.bincount(c,minlength=nc)[c],1);return x
+r=np.random.default_rng(3)
+for s in range(30):
+    m=int(r.integers(5,20000));n=5*m;i=r.integers(0,m,n);j=np.clip(i+r.integers(1,40,n),0,m-1);k=i<j;i,j=i[k],j[k];d=r.integers(-1,3,len(i));lo=r.integers(1,40000,len(i));hi=r.integers(1,40000,len(i))
+    p=solve.Problem.raw(m,i,j,d,lo,hi);p=p.contract(np.arange(m),m)
+    assert ref(p).tobytes()==p.warm().tobytes()
+print('warm start: same bytes')
