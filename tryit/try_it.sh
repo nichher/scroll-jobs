@@ -13,7 +13,7 @@ G=build/bin/vc_grow_seg_from_seed; J=$(( $(free -g | awk '/Mem/{print $2}') / 2 
 G=$(find build -type f -name vc_grow_seg_from_seed | head -1); $(find build -type f -name test_local_solve | head -1)
 echo "3/4 data: a piece of PHerc1447 (surface prediction and normal grids)"
 [ -f picture.py ] || curl -fsSL -o picture.py "$H/picture.py"
-SEED="5294 3166 12864"; ROUNDS=25   # x y z
+SEED="4042 2880 12178"; ROUNDS=25   # x y z
 python3 - $SEED <<'P'
 import sys, re, os, time, urllib.request as U, urllib.parse as Q, concurrent.futures as cf
 S = 'https://vesuvius-challenge-open-data.s3.us-east-1.amazonaws.com/'; K = 'PHerc1447/representations/predictions/surfaces/20250521151220-surface-20260413222639-surface-m7-L0-th0.2'; s = [int(a) for a in sys.argv[1:]][::-1]; B = [(a - 640, a + 640) for a in s]; c = 192
