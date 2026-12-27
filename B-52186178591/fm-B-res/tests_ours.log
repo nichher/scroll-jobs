@@ -1,0 +1,6 @@
+FAILED tests/test_solve.py::test_global_optimum[24] - assert False
+ +  where False = <foliation.solve.Problem object at 0x7f6008a9c6b0>.optimal
+FAILED tests/test_solve.py::test_global_optimum[35] - assert False
+ +  where False = <foliation.solve.Problem object at 0x7f6008a9e6c0>.optimal
+FAILED tests/test_solve.py::test_global_optimum[39] - KeyError: 55
+6 failed, 98 passed, 4 deselected, 13 warnings in 120.96s (0:02:00)
