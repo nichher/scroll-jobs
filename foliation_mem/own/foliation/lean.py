@@ -255,23 +255,27 @@ def _sort_rows(i, j, d, group, n):
 
 @nb.njit(cache=True)
 def _sum_rows(i, j, d, lo, hi, group, order, ptr, I, J, D, L, H):
-    u = -1
+    """Returns the largest lo + hi, so that the caller sees whether the type of L and H was wide enough."""
+    u, top = -1, np.int64(0)
     for v in range(len(ptr) - 1):
-        last = np.int64(-1)
+        last, l, h = np.int64(-1), np.int64(0), np.int64(0)
         for k in range(ptr[v], ptr[v + 1]):
             e = order[k]
             _, key, turned = _key(e, i, j, d, group)
             if key != last:
                 u += 1
                 I[u], J[u], D[u] = v, key >> 10, (key & 1023) - 512
-                L[u] = H[u] = 0
+                l = h = np.int64(0)
                 last = key
             if turned:
-                L[u] += hi[e]
-                H[u] += lo[e]
+                l += hi[e]
+                h += lo[e]
             else:
-                L[u] += lo[e]
-                H[u] += hi[e]
+                l += lo[e]
+                h += hi[e]
+            top = max(top, l + h)
+            L[u], H[u] = l, h
+    return top
 
 
 def contract(i, j, d, lo, hi, group, n):
@@ -282,11 +286,11 @@ def contract(i, j, d, lo, hi, group, n):
         raise OverflowError('more than 2^31 relations')
     order, ptr, u = _sort_rows(i, j, d, group, n)
     I, J, D = np.empty(u, np.int32), np.empty(u, np.int32), np.empty(u, np.int16)
-    L, H = np.empty(u, np.int64), np.empty(u, np.int64)
-    _sum_rows(i, j, d, lo, hi, group, order, ptr, I, J, D, L, H)
-    del order
-    t = np.int32 if largest(L, H) <= I32 else np.int64
-    return I, J, narrow(D, np.int8, np.int16), L.astype(t), H.astype(t)
+    for t in (np.int32, np.int64):
+        L, H = np.empty(u, t), np.empty(u, t)
+        if _sum_rows(i, j, d, lo, hi, group, order, ptr, I, J, D, L, H) <= np.iinfo(t).max:
+            return I, J, narrow(D, np.int8, np.int16), L, H
+    raise OverflowError('slopes beyond 64 bits')
 
 
 @nb.njit(inline='always')
@@ -505,3 +509,143 @@ def _join_all(i, j, p):
     for e in range(len(i)):
         _join(p, i[e], j[e])
     _flatten(p)
+
+
+class Laplacian:
+    """Weighted graph Laplacian without a stored matrix: one weight per relation and the relations sorted by their head, 12 bytes together
+    against about 70 for the sparse matrices. The relations must be sorted by (i, j), as contract() returns them. A row is then its
+    incoming relations, the diagonal, its outgoing relations: columns in ascending order, so that sums are those of a sorted CSR matrix."""
+
+    def __init__(s, m, i, j, d):
+        s.m, s.i, s.j, s.d = m, i, j, d
+        if not _sorted(i, j):
+            o = np.lexsort((d, j, i))
+            s.i, s.j, s.d, s.o = i[o], j[o], d[o], o
+        else:
+            s.o = None
+        s.out, s.at, s.into = _rows(m, s.i, s.j)
+        s.w = np.empty(len(i))
+        s.dg = np.empty(m)
+
+    def weigh(s, lo, hi, scale, x=None):
+        """Weights for the labels x. Returns the diagonal and the right-hand side."""
+        if s.o is not None:
+            lo, hi = lo[s.o], hi[s.o]
+        a, b = np.zeros(s.m), np.zeros(s.m)
+        _weigh(s.i, s.j, s.d, lo, hi, float(scale), np.zeros(0) if x is None else x, s.w, a, b)
+        a -= b
+        del b
+        _diagonal(s.i, s.j, s.w, s.out, s.at, s.into, s.dg)
+        return s.dg, a
+
+    def times(s, x):
+        y = np.empty(s.m)
+        _times(s.i, s.j, s.w, s.out, s.at, s.into, s.dg, x.ravel(), y)
+        return y
+
+
+@nb.njit(cache=True)
+def _sorted(i, j):
+    for e in range(1, len(i)):
+        if i[e] < i[e - 1] or (i[e] == i[e - 1] and j[e] < j[e - 1]):
+            return False
+    for e in range(len(i)):
+        if i[e] >= j[e]:
+            return False
+    return True
+
+
+@nb.njit(cache=True)
+def _rows(m, i, j):
+    out, at = np.zeros(m + 1, np.int64), np.zeros(m + 1, np.int64)
+    for e in range(len(i)):
+        out[i[e] + 1] += 1
+        at[j[e] + 1] += 1
+    for v in range(m):
+        out[v + 1] += out[v]
+        at[v + 1] += at[v]
+    into = np.empty(len(i), np.int32)
+    for e in range(len(i)):
+        into[at[j[e]]] = e
+        at[j[e]] += 1
+    for v in range(m, 0, -1):
+        at[v] = at[v - 1]
+    at[0] = 0
+    return out, at, into
+
+
+@nb.njit(cache=True)
+def _weigh(i, j, d, lo, hi, scale, x, w, a, b):
+    for e in range(len(i)):
+        if len(x):
+            r = x[j[e]] - x[i[e]] - d[e]
+            w[e] = (lo[e] if r < 0 else hi[e]) / scale / max(abs(r), 0.05) + 1e-6
+        else:
+            w[e] = max(lo[e], hi[e]) / scale
+        v = w[e] * d[e]
+        a[j[e]] += v
+        b[i[e]] += v
+
+
+@nb.njit(cache=True)
+def _fill(i, j, w, out, at, into, u, v, buf, start):
+    """The off-diagonal weights of the rows u .. v, one after another, parallel relations summed."""
+    n = 0
+    for r in range(u, v):
+        start[r - u] = n
+        last = -1
+        for k in range(at[r], at[r + 1]):
+            e = into[k]
+            if i[e] == last:
+                buf[n - 1] += w[e]
+            else:
+                buf[n] = w[e]
+                n += 1
+                last = i[e]
+        last = -1
+        for e in range(out[r], out[r + 1]):
+            if j[e] == last:
+                buf[n - 1] += w[e]
+            else:
+                buf[n] = w[e]
+                n += 1
+                last = j[e]
+    return n
+
+
+def _diagonal(i, j, w, out, at, into, dg, part=1 << 18):
+    """Row sums with numpy's reduceat, as scipy adds them up (it is not one after another)."""
+    dg[:] = 0
+    for u in range(0, len(dg), part):
+        v = min(u + part, len(dg))
+        buf = np.empty(at[v] - at[u] + out[v] - out[u])
+        start = np.empty(v - u, np.int64)
+        n = _fill(i, j, w, out, at, into, u, v, buf, start)
+        full = np.nonzero(np.diff(np.r_[start, n]))[0]
+        if len(full):
+            dg[u + full] = np.add.reduceat(buf[:n], start[full])
+    dg += 1e-6
+
+
+@nb.njit(parallel=True, cache=True)
+def _times(i, j, w, out, at, into, dg, x, y):
+    for v in nb.prange(len(dg)):
+        s = 0.0
+        k = at[v]
+        while k < at[v + 1]:
+            c, t = i[into[k]], w[into[k]]
+            k += 1
+            while k < at[v + 1] and i[into[k]] == c:
+                t += w[into[k]]
+                k += 1
+            s += -t * x[c]
+        s += dg[v] * x[v]
+        e = out[v]
+        while e < out[v + 1]:
+            c, t = j[e], w[e]
+            e += 1
+            while e < out[v + 1] and j[e] == c:
+                t += w[e]
+                e += 1
+            s += -t * x[c]
+        y[v] = s

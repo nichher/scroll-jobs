@@ -16,7 +16,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with: {pattern: fm-patches-*, merge-multiple: true, path: ~/fm/in, run-id: 52143102357, github-token: '${{ github.token }}'}
       - env: {GH_TOKEN: "${{ github.token }}"}
-        run: bash foliation_mem/job_b.sh
+        run: bash foliation_mem/$(head -1 foliation_mem/RUN_B)
       - uses: actions/upload-artifact@v4
         if: always()
         with: {name: fm-B-res, path: ~/fm/res/, retention-days: 3}

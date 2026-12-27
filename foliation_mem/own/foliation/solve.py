@@ -8,8 +8,8 @@ one minimum cut (Bioucas-Dias & Valadao, PUMA).  The flow of each cut is carried
 """
 
 import numpy as np
-from scipy.sparse import coo_matrix, diags
-from scipy.sparse.linalg import cg
+from scipy.sparse import diags
+from scipy.sparse.linalg import LinearOperator, cg
 from . import lean
 
 SCALE = 20000  # integer capacities
@@ -59,24 +59,13 @@ class Problem:
         """IRLS on the real relaxation, rounded."""
         m = self.m
         x = np.zeros(m) if x is None else x.astype(float)
-        row, col = np.r_[self.i, self.j], np.r_[self.j, self.i]
-        w = np.maximum(self.lo, self.hi) / SCALE
+        L = lean.Laplacian(m, self.i, self.j, self.d)
         for it in range(iters):
-            if it:
-                r = x[self.j] - x[self.i]
-                r -= self.d
-                w = np.where(r < 0, self.lo, self.hi) / SCALE / np.maximum(np.abs(r), 0.05) + 1e-6
-                del r
-            A = coo_matrix((np.r_[w, w], (row, col)), (m, m)).tocsr()
-            dg = np.asarray(A.sum(1)).ravel() + 1e-6
-            w *= self.d
-            rhs = np.bincount(self.j, w, m) - np.bincount(self.i, w, m)
-            del w
-            L = diags(dg) - A
-            del A
-            x, _ = cg(L, rhs, x0=x, rtol=1e-3, maxiter=300, M=diags(1 / dg))
-            del L, rhs, dg
-        del row, col
+            dg, rhs = L.weigh(self.lo, self.hi, SCALE, x if it else None)
+            x, _ = cg(
+                LinearOperator((m, m), matvec=L.times, dtype=float), rhs, x0=x, rtol=1e-3, maxiter=300, M=diags(1 / dg)
+            )
+        del L, dg, rhs
         comp = lean.components(m, self.i, self.j)
         nc = int(comp.max()) + 1
         x -= np.bincount(comp, x, nc)[comp] / np.maximum(np.bincount(comp, minlength=nc)[comp], 1)

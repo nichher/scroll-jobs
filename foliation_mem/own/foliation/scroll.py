@@ -178,8 +178,12 @@ class Joint:
             c = p.contract(q, n)
             if log:
                 log(f'groups up to {z[0]} voxels: {n} nodes, {len(c.i)} relations')
+            del p  # made again when it is needed: half a second against 8 bytes a relation
             x = c.solve(None if x is None else np.rint(np.bincount(q, x, n) / np.bincount(q, minlength=n)))[q]
+            if log:
+                log(f'  {c.steps} cuts')
             del c, q
+            p = s.problem(a, b)
         x = p.solve(x)
         ok = p.optimal
         if log:
