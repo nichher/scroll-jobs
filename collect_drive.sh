@@ -10,6 +10,7 @@ for i in ${RELABEL:-}; do own "$i" && vastai label instance "$i" "scw-$i" > /dev
 get() { i=$1; vastai attach ssh "$i" "$(cat ~/.ssh/id_ed25519.pub)" > /dev/null 2>&1; for t in 1 2 3 4 5 6; do url=$(vastai ssh-url "$i" 2>/dev/null | tail -1); H=$(echo "$url" | sed -E 's#ssh://([^:]+):([0-9]+).*#\1#'); P=$(echo "$url" | sed -E 's#.*:([0-9]+)$#\1#'); ssh $O -p "$P" "$H" true 2>/dev/null && break; H=; sleep 5; done
   [ -n "$H" ] || { echo "GET $i not reachable"; return; }
   scp $O -q -P "$P" remote_start.sh remote_pack.sh remote_guard.sh "$H:/root/"; r=$(ssh $O -p "$P" "$H" 'bash /root/remote_guard.sh; bash /root/remote_start.sh; bash /root/remote_pack.sh' | tr '\n' ' '); echo "GET $i $r"
+  [ -f diag.sh ] && ssh $O -p "$P" "$H" 'timeout 40 bash -s' < diag.sh 2>&1 | sed 's/^/GET diag /'
   ssh $O -p "$P" "$H" 'test -s /root/res.tar' && scp $O -q -P "$P" "$H:/root/res.tar" "res/$i.tar"; }
 for i in ${GET:-}; do own "$i" && get "$i" & done; wait
 for i in ${DESTROY:-}; do own "$i" && { vastai destroy instance "$i" -y > /dev/null 2>&1 || vastai destroy instance "$i" > /dev/null 2>&1; echo "DESTROYED $i"; }; done
