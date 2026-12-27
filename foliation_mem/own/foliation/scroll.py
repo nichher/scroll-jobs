@@ -217,7 +217,9 @@ class Scroll:
         slab=256,
         workers=4,
         log=print,
+        tidy=False,
     ):
+        s.tidy = tidy
         s.path, s.origin, s.shape, s.level, s.work, s.tile, s.slab, s.workers = (
             path,
             np.asarray(origin, int),
@@ -385,6 +387,17 @@ class Scroll:
         for k in s.missing('relations'):
             s.save(f'relations{k:03d}.npz', **s.relate(k))
             s.log(f'slab {k + 1}/{s.n}: relations')
+            if s.tidy:
+                s.slim()
+
+    def slim(s):
+        """Raw relations of a slab are needed until its own and both neighbours' relations exist. Then they leave the disk (3/4 of the file)."""
+        left = set(s.missing('relations'))
+        for k in range(s.n):
+            if not left & {k - 1, k, k + 1} and os.path.exists(s.file(f'patches{k:03d}.npz')):
+                p = s.load('patches', k)
+                if 'ci' in p.files:
+                    s.save(f'patches{k:03d}.npz', **{e: p[e] for e in ('C', 'N', 'cnt')})
 
     def trace(s, lo, hi):
         """Fibres in a box of the region: points and the number of their fibre."""
@@ -767,6 +780,7 @@ def main(argv=None):
     )
     p.add_argument('--fill', type=float, default=100.0, help='close holes up to about twice this radius, in voxels')
     p.add_argument('--min-area', type=float, default=20000.0, help='drop smaller pieces, in square voxels')
+    p.add_argument('--tidy', action='store_true', help='remove raw relations from the work directory as soon as no stage needs them')
     p.add_argument('--step', type=float, default=20.0, help='voxels between tifxyz nodes')
     a = p.parse_args(argv)
     if len(a.fibres_to) not in (1, 12):
@@ -786,6 +800,7 @@ def main(argv=None):
         threads=a.fibres
         and fibres.Fibres(a.fibres, a.fibres_to[0] if len(a.fibres_to) == 1 else np.reshape(a.fibres_to, (3, 4))),
         workers=a.workers,
+        tidy=a.tidy,
     )
     s.run()
     log, s.log = s.log, None  # the rest of `s` is sent to the workers

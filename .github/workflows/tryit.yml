@@ -13,10 +13,8 @@ jobs:
       - uses: actions/checkout@v4
         with: {fetch-depth: 1}
       - run: |
-          mkdir -p ~/tracer_try && cd ~/tracer_try && cp $GITHUB_WORKSPACE/tryit/picture.py .
-          git clone -q --filter=blob:none --sparse --no-checkout https://github.com/ScrollPrize/villa.git villa
-          (cd villa && git sparse-checkout set volume-cartographer vc_reader vc_object_store && git checkout -q c8f498097390750cf514c4029281f332ed863a15 && git apply $GITHUB_WORKSPACE/tryit/local-solver.patch)
-          time bash $GITHUB_WORKSPACE/tryit/try_it.sh; du -sh ~/tracer_try
+          curl -fsSL https://raw.githubusercontent.com/nichher/villa/local-solver-proof/try_it.sh -o try_it.sh && cmp try_it.sh tryit/try_it.sh && bash try_it.sh
+          git -C ~/tracer_try/villa log -1 --format='branch at %H'; lscpu | grep 'Model name'
       - uses: actions/upload-artifact@v4
         if: always()
         with: {name: tryit, path: "~/tracer_try/*.png\n~/tracer_try/build.log\n~/tracer_try/out/*.txt\n~/tracer_try/out/*.log", if-no-files-found: ignore, retention-days: 1}

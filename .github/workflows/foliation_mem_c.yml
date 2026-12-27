@@ -1,0 +1,28 @@
+name: Foliation memory C
+on:
+  push:
+    branches: [main]
+    paths: [foliation_mem/RUN_C]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  part:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      max-parallel: 14
+      matrix:
+        first: [0, 6, 12, 18, 24, 30, 36, 42, 48, 54, 60, 66, 72, 78]
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 1}
+      - run: |
+          . foliation_mem/common.sh; get_source; ours; export P SRC PYTHONPATH=$ROOT/ours; cd $ROOT; a=${{ matrix.first }}; H=$GITHUB_WORKSPACE/foliation_mem
+          python $H/part_c.py work $a $((a+5)) & p=$!
+          python $H/watch.py $p watch_part$a.csv & wait $p
+          ls -la work; sort -t, -k2n watch_part$a.csv | tail -1
+          mkdir -p out; tar c work/patches*.npz work/relations*.npz watch_part$a.csv | zstd -T0 -3 > out/c$a.tar.zst; ls -la out
+      - uses: actions/upload-artifact@v4
+        with: {name: "fm-C-part-${{ matrix.first }}", path: ~/fm/out/, retention-days: 3, compression-level: 0}

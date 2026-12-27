@@ -1,5 +1,5 @@
 """picture.py MAIN DIRECT Z Y X VOLUME_KEY OUT.png UM : MAIN and DIRECT are tifxyz folders (or .npz of the benchmark). The surface of main and of the direct solver (same seed), flattened, and an XY slice through the seed with both traces"""
-import sys, json, time, urllib.request, urllib.parse, numpy as np, concurrent.futures as cf
+import sys, os, json, time, urllib.request, urllib.parse, numpy as np, concurrent.futures as cf
 from functools import lru_cache
 from scipy.ndimage import map_coordinates
 from PIL import Image, ImageDraw, ImageFont
@@ -41,6 +41,6 @@ for p, col, wd in (('main', (255, 120, 0), 9), ('ours', (0, 220, 255), 3)):
             if 0 <= u < 4 * R and 0 <= v < 4 * R: d.ellipse([u - wd / 2, v - wd / 2, u + wd / 2, v + wd / 2], fill=col)
 d.ellipse([2 * R - 9, 2 * R - 9, 2 * R + 9, 2 * R + 9], outline=(255, 0, 0), width=2)
 S = {p: (np.kron(im, np.ones((k, k), np.uint8)) if (k := max(1, round(4 * R / im.shape[0]))) > 1 else im[::q, ::q] if (q := max(1, int(np.ceil(im.shape[0] / 1400)))) > 1 else im, k / max(1, int(np.ceil(im.shape[0] / 1400)))) for p, (im, _, _) in S.items()}; Z_ = S['main'][1]
-F = lambda n: ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', n); H = max(4 * R, *(S[p][0].shape[0] for p in S)); W = [S['main'][0].shape[1], S['ours'][0].shape[1], 4 * R]; T = Image.new('RGB', (sum(W) + 80, H + 70), 'white'); dr = ImageDraw.Draw(T); px = 20
-for t, im in (('main (Ceres)', Image.fromarray(S['main'][0])), ('local_solver: direct', Image.fromarray(S['ours'][0])), (f'XY slice z={z}, 2x: main orange, direct blue, seed red', B)): dr.text((px, 14), t, fill='black', font=F(24)); T.paste(im, (px, 60)); px += im.size[0] + 20
+F = lambda n: ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', n); N1, N2 = os.environ.get('LABELS', 'main (Ceres)|local_solver: direct').split('|'); H = max(4 * R, *(S[p][0].shape[0] for p in S)); W = [S['main'][0].shape[1], S['ours'][0].shape[1], 4 * R]; T = Image.new('RGB', (sum(W) + 80, H + 70), 'white'); dr = ImageDraw.Draw(T); px = 20
+for t, im in ((N1, Image.fromarray(S['main'][0])), (N2, Image.fromarray(S['ours'][0])), (f'XY slice z={z}, 2x: first orange, second blue, seed red', B)): dr.text((px, 14), t, fill='black', font=F(24)); T.paste(im, (px, 60)); px += im.size[0] + 20
 mm = 2000 / (4 * UM) * Z_; dr.line([20, H + 64, 20 + mm, H + 64], fill='black', width=4); dr.text((30 + mm, H + 44), '2 mm (left pictures)', fill='black', font=F(18)); T.save(OUT); print(OUT, T.size)
