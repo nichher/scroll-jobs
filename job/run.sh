@@ -1,31 +1,23 @@
 #!/bin/bash
-# resumes by itself: rounds, sheets and maps that exist are skipped
-export DEBIAN_FRONTEND=noninteractive HF_HUB_DISABLE_PROGRESS_BARS=1; J=/root/job; R=/workspace/peek; mkdir -p $R/dl $J/out/maps; cd $R
-setup() { set -e
- apt-get update -qq; apt-get install -y -qq python3-pip git curl gcc libgl1 libglib2.0-0 libjemalloc2 libboost-program-options1.83.0 libopencv-core406t64 libopencv-imgproc406t64 libopencv-calib3d406t64 libceres4t64 libblosc1 libblosc2-2t64 libcurl4t64 libtiff6 libsqlite3-0 > /dev/null
- python3 -c 'import torch, torchvision' 2>/dev/null || pip install -q --root-user-action=ignore --break-system-packages --ignore-installed torch==2.8.0 torchvision --index-url https://download.pytorch.org/whl/cu128
- python3 -c 'import cv2, blosc2, imagecodecs, einops' 2>/dev/null || pip install -q --root-user-action=ignore --break-system-packages numpy scipy tifffile blosc2 pillow imagecodecs huggingface_hub safetensors opencv-python-headless einops tqdm pyyaml requests matplotlib
- [ -d dl/lift/.git ] || git clone -q --filter=blob:limit=300k https://github.com/yupengtang/vesuvius-3d-ink.git dl/lift
- (cd dl/lift && git checkout -q ed4f05e5336252f7810efc821ca03fab2d207175 && python3 fetch_reader.py && python3 fetch_reader.py --reader reader-v3)
- sha256sum dl/lift/weights/*.pth > $J/out/weights.sha; touch /workspace/SETUP; }
-for t in $(seq 12); do [ -f /workspace/SETUP ] && break; (setup); [ -f /workspace/SETUP ] || { echo "setup try $t failed"; sleep 20; }; done
-mkdir -p code out/maps /workspace/tools /workspace/easy2/S; cp $J/code/* code/; [ -d /workspace/tools/ours ] || tar xzf $J/in/tools-ours.tar.gz -C /workspace
-[ -f code/libfollow.so ] || gcc -O3 -shared -fPIC -o code/libfollow.so code/follow.c
-L=$(LD_LIBRARY_PATH=/workspace/tools/ours ldd /workspace/tools/ours/vc_grow_seg_from_seed | grep 'not found' | sort -u); echo "missing libs: ${L:-none}"; [ -z "$L" ] || { echo STOP; exit 1; }; nproc; nvidia-smi --query-gpu=name --format=csv,noheader; date -u
-export W=/workspace/easy2 OPENBLAS_NUM_THREADS=1; B=$(cat $J/BAND); V=PHerc0175A/volumes/20250521115057-8.640um-1.2m-116keV-masked.zarr; export UM=8.64; n=$(nproc); [ "$n" -gt 48 ] && n=48
-export GROW=/workspace/tools/ours/vc_grow_seg_from_seed; N=$(python3 -c "import json;print(len(json.load(open('code/pl_band$B.json'))['S']['seeds']))"); n=$(( $(nproc) )); m=$(free -g | awk '/Mem/{print int(($2-45)/2)}'); c_=$(cat /sys/fs/cgroup/cpu.max 2>/dev/null | awk '$1!="max"{print int($1/$2)}'); [ -n "$c_" ] && [ "$c_" -lt "$n" ] && n=$c_; [ "$n" -gt "$m" ] && n=$m; [ "$n" -gt 60 ] && n=60; echo "tracers $n"
-g=$(nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits | head -1); P=$(( g / 11000 )); [ "$P" -lt 1 ] && P=1; [ "$P" -gt 4 ] && P=4; echo "readers $P"
-( while true; do sleep 60; mkdir -p $J/out/logs; for l in out/*.log; do tail -c 3000 "$l" > $J/out/logs/$(basename $l); done; { date -u; uptime; free -g | sed -n 2p; nvidia-smi --query-gpu=utilization.gpu,memory.used --format=csv,noheader; ls out/maps | wc -l; du -sm /workspace/easy2; } > $J/out/logs/now.txt 2>&1; done ) &
-# tracing on all cores, chunk after chunk
-( k=0; for ((a=0; a<N; a+=16)); do c=e${B}c$k; k=$((k+1)); [ -f out/$c.traced ] && continue
-  python3 -c "
-import json;p=json.load(open('code/pl_band$B.json'));p['S']['seeds']=p['S']['seeds'][$a:$a+16];json.dump(p,open('code/pl_$c.json','w'))"
-  for t in 1 2 3; do python3 -u code/trace9f.py code/pl_$c.json 1.0 $n > out/tr_$c.log 2>&1 && grep -q 'TRACE END' out/tr_$c.log && break; sleep 20; done
-  python3 code/newselk.py $c > out/sel_$c.log 2>&1; python3 code/select9.py $c $V $UM code/tr_$c.tar out/t$c.npz >> out/sel_$c.log 2>&1 && mv out/t$c.npz out/s$c.npz; cp out/sel_$c.log out/tr_$c.log $J/out/; touch out/$c.traced
-done; touch out/ALL_TRACED ) &
-# reading as soon as a chunk is traced
-while true; do W_=0; k=0; for ((a=0; a<N; a+=16)); do c=e${B}c$k; k=$((k+1)); [ -f out/$c.done ] && continue; [ -f out/$c.traced ] || { W_=1; continue; }
-  if [ -f out/s$c.npz ]; then ps_=; for ((p=0; p<P; p++)); do python3 -u code/r9.py out/s$c.npz out/maps dl/lift vars=out,in cap=2500 part=$p/$P > out/r_${c}_$p.log 2>&1 & ps_="$ps_ $!"; done; ok=1; for q in $ps_; do wait $q || ok=0; done
-    if [ $ok = 1 ]; then python3 code/count.py out/s$c.npz out/maps $J/out $c >> $J/out/counts.txt && touch out/$c.done; else W_=1; fi; else touch out/$c.done; fi; date -u; done
-  [ -f out/ALL_TRACED ] && [ $W_ = 0 ] && break; sleep 10; done
-date -u; echo JOB_END
+# tracer comparison; resumes by itself: builds, files and runs that exist are kept
+export DEBIAN_FRONTEND=noninteractive AGENTS_ALLOW_INSTALL=1; J=/root/job; R=/workspace; mkdir -p $R/{dl,build,tools,bench} $J/out; cd $R; C=c8f498097390750cf514c4029281f332ed863a15; n=$(nproc); c_=$(awk '$1!="max"{print int($1/$2)}' /sys/fs/cgroup/cpu.max 2>/dev/null); [ -n "$c_" ] && [ "$c_" -lt "$n" ] && n=$c_
+F="-G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++ -DBLA_VENDOR=OpenBLAS -DVC_BUILD_APPS=ON -DVC_BUILD_FLATBOI=OFF -DVC_BUILD_PYTHON=OFF -DVC_READER_ENABLE_CUDA=OFF"
+setup() { set -e; apt-get update -qq; apt-get install -y -qq git curl gcc python3-pip libjemalloc2 libgl1 libglib2.0-0 > /dev/null; pip install -q --root-user-action=ignore --break-system-packages numpy scipy tifffile pillow blosc2
+ [ -f dl/OK ] || { rm -rf dl/vc; git clone -q --filter=blob:none --sparse --no-checkout https://github.com/ScrollPrize/villa.git dl/vc; (cd dl/vc && git sparse-checkout set volume-cartographer vc_reader vc_object_store && git checkout -q $C); touch dl/OK; }
+ (cd dl/vc/volume-cartographer && bash scripts/install_build_deps.sh minimal-build) > $J/out/deps.log 2>&1
+ for t in main port ours; do [ -d dl/$t ] || { cp -r dl/vc dl/$t.new; case $t in port) (cd dl/$t.new && git apply $J/in/share_PR2794_port.diff);; ours) (cd dl/$t.new && git apply $J/in/pr_local_solver.diff);; esac; mv dl/$t.new dl/$t; }; done; touch $R/SETUP; }
+for t in $(seq 10); do [ -f $R/SETUP ] && break; (setup); [ -f $R/SETUP ] || { echo "setup try $t failed"; sleep 20; }; done; [ -f $R/SETUP ] || { echo STOP setup; exit 1; }
+for t in main port ours; do [ -f tools/$t/vc_grow_seg_from_seed ] && continue; { cmake -S dl/$t/volume-cartographer -B build/$t $F -DVC_TESTING=OFF && cmake --build build/$t --parallel $n --target vc_grow_seg_from_seed; } > $J/out/build_$t.log.part 2>&1; tail -c 6000 $J/out/build_$t.log.part > $J/out/build_$t.log; b=$(find build/$t -type f -name vc_grow_seg_from_seed | head -1); [ -n "$b" ] || { echo "STOP build $t failed"; grep -m 12 'error' $J/out/build_$t.log.part; exit 1; }; mkdir -p tools/$t; cp $b tools/$t/; date -u; echo "built $t"; done
+sha256sum tools/*/* > $J/out/tools.sha; lscpu | grep -E 'Model name|^CPU\(s\)|Thread' ; g++ --version | head -1; free -g | sed -n 2p
+# the new unit test first (short)
+unit() { [ -f $J/out/unit.txt ] && return; cmake -S dl/ours/volume-cartographer -B build/oursT $F -DVC_TESTING=ON > unit.log 2>&1; cmake --build build/oursT --parallel $n --target test_local_solve >> unit.log 2>&1; b=$(find build/oursT -type f -name test_local_solve | head -1); { [ -n "$b" ] && $b || { echo NOT BUILT; grep -m 20 error unit.log; tail -5 unit.log; }; } > $J/out/unit.txt 2>&1; }
+unit; cat $J/out/unit.txt
+mkdir -p code; cp $J/code/* code/; gcc -O3 -shared -fPIC -o code/libfollow.so code/follow.c
+w=$(( n / 7 )); [ $w -lt 3 ] && w=3; [ $w -gt 10 ] && w=10; P=$(( n - w )); m=$(free -g | awk '/Mem/{print $2}'); c_=$(awk '$1!="max"{print int($1/1e9)}' /sys/fs/cgroup/memory.max 2>/dev/null); [ -n "$c_" ] && [ "$c_" -lt "$m" ] && m=$c_; q=$(( (m - 6 - 4 * w) * 10 / 22 )); [ $P -gt $q ] && P=$q; [ $P -gt 72 ] && P=72; echo "cores $n ram $m: $P tracers, $w measuring"
+( while sleep 60; do { date -u; uptime; free -g | sed -n 2p; df -h /workspace | tail -1; wc -l $J/out/runs.jsonl; tail -4 bench.log; } > $J/out/now.txt 2>&1; tail -c 3000 bench.log > $J/out/bench.log; python3 code/verdict.py $J/out > $J/out/verdict.txt 2>&1; done ) & L=$!
+export W=$R/bench OPENBLAS_NUM_THREADS=1
+for t in 1 2 3; do python3 -u code/bench.py $R/bench $R/tools $J/out $P $w >> bench.log 2>&1; grep -q 'BENCH DONE' bench.log && break; echo "bench ended early, try $t"; sleep 20; done
+python3 code/verdict.py $J/out > $J/out/verdict.txt 2>&1; tail -c 5000 bench.log > $J/out/bench.log; kill $L; touch $J/out/BENCH_DONE; date -u
+# the project's own tests, with and without the patch
+for t in ours main; do [ -f $J/out/ctest_$t.txt ] && continue; b=build/${t}T; [ -f $b/build.ninja ] || cmake -S dl/$t/volume-cartographer -B $b $F -DVC_TESTING=ON > t_$t.log 2>&1; timeout 1500 cmake --build $b --parallel $n -- -k 0 >> t_$t.log 2>&1; (cd $b && timeout 900 ctest -j 16 --timeout 200 2>&1 | tail -80) > c.txt; mv c.txt $J/out/ctest_$t.txt; date -u; done
+echo JOB_END
