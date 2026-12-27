@@ -1,0 +1,18 @@
+name: Final check
+on:
+  push:
+    branches: [main]
+    paths: [finalcheck/**]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  c:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 1}
+      - uses: actions/download-artifact@v4
+        with: {name: tools, path: finalcheck, run-id: 52119469521, github-token: '${{ github.token }}'}
+      - run: bash finalcheck/check.sh
