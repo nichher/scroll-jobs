@@ -25,3 +25,5 @@ adeb2cd45687aacd4615dfc9574c710e4b738b8a1efedcf7bd36db711f695314  code/trace.py
 93687ab07edffa0019c4d976bef5cb5dc2a760f768ac08827b4d4cf5966c3a55  code/verdict.py
 7091467068862d93921e76c119f85eeb49c47747255a3a0e918fb18ecfeae12a  in/pr_local_solver.diff
 9a20ac0b68cfeaa3ac242b1168d62684a78f90b0d715516e67b27fbedf6d1c9b  in/share_PR2794_port.diff
+
+Addendum 2026-12-27T03:27:37Z, before any run was done: the first machine (68245903) got only 2 MB/s from the data store and was given up; no trace was started on it. run.sh now loads the data while the programs are built (same seeds, programs, measures, rules). New run.sh 8febc686218166826f8a75517220b0abf388b90a58906c13e9c6d6ed4c26905e
