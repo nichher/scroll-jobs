@@ -27,3 +27,5 @@ adeb2cd45687aacd4615dfc9574c710e4b738b8a1efedcf7bd36db711f695314  code/trace.py
 9a20ac0b68cfeaa3ac242b1168d62684a78f90b0d715516e67b27fbedf6d1c9b  in/share_PR2794_port.diff
 
 Addendum 2026-12-27T03:27:37Z, before any run was done: the first machine (68245903) got only 2 MB/s from the data store and was given up; no trace was started on it. run.sh now loads the data while the programs are built (same seeds, programs, measures, rules). New run.sh 8febc686218166826f8a75517220b0abf388b90a58906c13e9c6d6ed4c26905e
+
+Addendum 2026-12-27T04:25:35Z, no result seen: a new money limit (stop when the shared credit reaches 24.70) may cut the run short. Only the order of the parts changes: A first (its seed order is unchanged), then B, D, C as far as the money goes. A second machine (68251811) was outbid during set-up without a result; this run is on 68254832.
