@@ -1,0 +1,62 @@
+name: Foliation memory A
+on:
+  push:
+    branches: [main]
+    paths: [foliation_mem/RUN_A]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  extract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        slabs: ['0 1 2 3', '4 5 6 7', '8 9 10 11', '12 13 14 15', '16 17 18']
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 1}
+      - run: |
+          . foliation_mem/common.sh; get_source
+          export P SRC; cd $ROOT; set -- ${{ matrix.slabs }}
+          python $GITHUB_WORKSPACE/foliation_mem/extract.py work 3072 2048 1280 4864 2816 3712 "$@" & p=$!
+          python $GITHUB_WORKSPACE/foliation_mem/watch.py $p watch_extract_$1.csv; wait $p
+          ls -la work; sort -t, -k2n watch_extract_$1.csv | tail -1
+          tar c work/patches*.npz watch_extract_$1.csv | zstd -T0 -3 > p$1.tar.zst; ls -la p$1.tar.zst; echo "N=$1" >> $GITHUB_ENV
+      - uses: actions/upload-artifact@v4
+        with: {name: "fm-patches-${{ env.N }}", path: ~/fm/p*.tar.zst, retention-days: 3, compression-level: 0}
+  run:
+    needs: extract
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 1}
+      - uses: actions/download-artifact@v4
+        with: {pattern: fm-patches-*, merge-multiple: true, path: ~/fm/in}
+      - run: |
+          set -o pipefail
+          . foliation_mem/common.sh; get_source
+          cd $ROOT; for f in in/*.zst; do zstd -dc $f | tar x; rm $f; done; du -sh work; df -h /
+          export PROBE=$ROOT/probe.jsonl
+          python $GITHUB_WORKSPACE/foliation_mem/run_probe.py $P --origin 3072 2048 1280 --size 4864 2816 3712 --umbilicus $SRC/bench/PHerc0139_axis_9um.json --work work --out turns > run.log 2>&1 & p=$!
+          python $GITHUB_WORKSPACE/foliation_mem/watch.py $p watch_run.csv & 
+          wait $p; tail -4 run.log; grep -E 'solve|direction|groups|relations$' run.log | tail -30
+          sort -t, -k3n watch_run.csv | tail -1; sort -t, -k2n watch_run.csv | tail -1; df -h /
+          python $GITHUB_WORKSPACE/foliation_mem/digest.py work turns > digest_base.txt; wc -l digest_base.txt
+      - run: |
+          . foliation_mem/common.sh; cd $ROOT
+          (cd $SRC && python -m pytest -q 2>&1 | tail -5) | tee tests.log
+          python $SRC/bench/bench.py traces data && python $SRC/bench/winding.py PHerc0139 data work | tee score_winding.log
+          python $SRC/bench/surfaces.py PHerc0139 data work foliation=foliation:turns --json surf.json | tee score_surf.log
+      - if: always()
+        run: |
+          cd ~/fm; mkdir -p res; cp -r *.log *.csv *.jsonl digest_base.txt surf.json work/score.json turns/turns.json res/ 2>/dev/null; ls -la res
+          tar c work/relations*.npz work/layers*.npz work/region.json 2>/dev/null | zstd -T0 -3 > rel.tar.zst; ls -la rel.tar.zst
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: fm-A-res, path: ~/fm/res/, retention-days: 3}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: fm-A-rel, path: ~/fm/rel.tar.zst, retention-days: 3, compression-level: 0}

@@ -1,0 +1,13 @@
+numpy==2.4.6
+scipy==1.18.1
+numba==0.68.1
+zarr>=2.18,<3
+fsspec
+aiohttp
+requests
+tifffile
+imagecodecs
+pillow
+pytest
+connected-components-3d
+edt
