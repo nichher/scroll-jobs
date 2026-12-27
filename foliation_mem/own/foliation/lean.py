@@ -13,6 +13,7 @@ is the same for every maximum preflow. Order and storage of the arcs change the 
 
 import numba as nb
 import numpy as np
+from scipy.sparse import csr_matrix
 
 I32 = 2**31 - 1
 
@@ -524,6 +525,7 @@ class Laplacian:
         else:
             s.o = None
         s.out, s.at, s.into = _rows(m, s.i, s.j)
+        s.dst, s.src = s._parallel()
         s.w = np.empty(len(i))
         s.dg = np.empty(m)
 
@@ -535,8 +537,26 @@ class Laplacian:
         _weigh(s.i, s.j, s.d, lo, hi, float(scale), np.zeros(0) if x is None else x, s.w, a, b)
         a -= b
         del b
+        s.w[s.dst] = s.w[s.src]
         _diagonal(s.i, s.j, s.w, s.out, s.at, s.into, s.dg)
         return s.dg, a
+
+    def _parallel(s):
+        """Three or more parallel relations: their sum depends on the order. scipy's sort is not stable, so it is asked for the order it gives;
+        the weights of such relations change places (dst <- src) after the right-hand side is made."""
+        first = _three(s.i, s.j)
+        none = np.zeros(0, np.int64)
+        if not len(first):
+            return none, none
+        rows = np.unique(np.r_[s.i[first], s.j[first]]).astype(np.int64)
+        ptr = np.r_[0, np.cumsum(s.out[rows + 1] - s.out[rows] + s.at[rows + 1] - s.at[rows])]
+        col, e = np.empty(ptr[-1], np.int32), np.empty(ptr[-1])
+        _gather(s.i, s.j, s.out, s.at, s.into, rows, ptr, col, e)
+        A = csr_matrix((e, col, ptr), (len(rows), s.m))
+        A.sort_indices()
+        dst, src = np.empty(len(A.data), np.int64), np.empty(len(A.data), np.int64)
+        n = _places(s.at, s.into, rows, A.indptr, A.indices, A.data, dst, src)
+        return dst[:n].copy(), src[:n].copy()
 
     def times(s, x):
         y = np.empty(s.m)
@@ -649,3 +669,62 @@ def _times(i, j, w, out, at, into, dg, x, y):
                 e += 1
             s += -t * x[c]
         y[v] = s
+
+
+@nb.njit(cache=True)
+def _three(i, j):
+    """First of every three or more relations between the same two nodes."""
+    out = []
+    e = 0
+    while e < len(i):
+        k = e + 1
+        while k < len(i) and i[k] == i[e] and j[k] == j[e]:
+            k += 1
+        if k - e > 2:
+            out.append(e)
+        e = k
+    r = np.empty(len(out), np.int64)
+    for k in range(len(out)):
+        r[k] = out[k]
+    return r
+
+
+@nb.njit(cache=True)
+def _gather(i, j, out, at, into, rows, ptr, col, e):
+    for r in range(len(rows)):
+        n, v = ptr[r], rows[r]
+        for k in range(out[v], out[v + 1]):
+            col[n], e[n] = j[k], k
+            n += 1
+        for k in range(at[v], at[v + 1]):
+            col[n], e[n] = i[into[k]], into[k]
+            n += 1
+
+
+@nb.njit(cache=True)
+def _places(at, into, rows, ptr, col, e, dst, src):
+    n = 0
+    for turn in range(2):  # outgoing first: they fix the new places; then the incoming lists point to those
+        if turn:
+            new = {np.int64(-1): np.int64(-1)}
+            for k in range(n):
+                new[src[k]] = dst[k]
+        for r in range(len(rows)):
+            v, a = rows[r], ptr[r]
+            slot = at[v]
+            while a < ptr[r + 1]:
+                b = a + 1
+                while b < ptr[r + 1] and col[b] == col[a]:
+                    b += 1
+                if b - a > 2 and col[a] > v and not turn:
+                    low = np.int64(e[a:b].min())
+                    for k in range(a, b):
+                        dst[n], src[n] = low + k - a, np.int64(e[k])
+                        n += 1
+                if col[a] < v:
+                    if b - a > 2 and turn:
+                        for k in range(a, b):
+                            into[slot + k - a] = new[np.int64(e[k])]
+                    slot += b - a
+                a = b
+    return n

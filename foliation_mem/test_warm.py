@@ -19,10 +19,10 @@ def ref(p,iters=12,x=None):
         rhs=np.bincount(j,w*d,m)-np.bincount(i,w*d,m);x,_=cg(diags(dg)-A,rhs,x0=x,rtol=1e-3,maxiter=300,M=diags(1/dg))
     x-=np.bincount(c,x,nc)[c]/np.maximum(np.bincount(c,minlength=nc)[c],1);return x
 r=np.random.default_rng(3)
-for s in range(40):  # scipy's unstable sort leaves the order of three or more parallel relations open: those are compared after rounding
+for s in range(80):
     m=int(r.integers(5,20000));n=5*m;i=r.integers(0,m,n);j=np.clip(i+r.integers(1,40,n),0,m-1);k=i<j;i,j=i[k],j[k];d=r.integers(-1,3,len(i))
     if s%2: u=np.unique(i*m+j);i,j=u//m,u%m;d=r.integers(-1,3,len(i))
     lo=r.integers(1,40000,len(i));hi=r.integers(1,40000,len(i))
     p=solve.Problem.raw(m,i,j,d,lo,hi);p=p.contract(np.arange(m),m);a,b=ref(p),p.warm()
-    assert (a.tobytes()==b.tobytes()) if s%2 else (np.array_equal(np.rint(a),np.rint(b)) and np.abs(a-b).max()<1e-6),(s,np.abs(a-b).max())
-print('warm start: same bytes without, same whole numbers with three or more parallel relations')
+    assert a.tobytes()==b.tobytes(),(s,np.abs(a-b).max())
+print('warm start: same bytes as scipy, parallel relations too')
