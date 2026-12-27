@@ -166,33 +166,68 @@ class Joint:
         i, j, d, _, w = s.cont
         return lean.sheets(s.n, i, j, d, w, x, 0.05)
 
-    def solve(s, a=1.0, b=0.05, settle=8000, log=None):
+    def solve(s, a=1.0, b=0.05, settle=8000, log=None, state=None):
         """Coarse to fine, then once more with the stacking of small sheets weakened, as in solve.layers."""
         p = s.problem(a, b)
-        x = None
+        x, at = None, 0  # `at`: the stage that x belongs to; an interrupted solve goes on with the labels of its last cut
+        me = np.array([s.n, len(s.i), a, b, settle], float)
+        if state and os.path.exists(state):
+            z = np.load(state)
+            if np.array_equal(z['me'], me):
+                x, at = z['x'].astype(np.int64), float(z['at'])
+                if log:
+                    log(f'going on in stage {at}')
+
+        last = [time.time()]
+
+        def keep(stage, every=120):
+            def f(x):
+                if state and time.time() - last[0] > every:
+                    np.savez(state + '.part.npz', x=x.astype(np.int32), at=stage, me=me)
+                    os.replace(state + '.part.npz', state)
+                    last[0] = time.time()
+
+            return f
+
         i, j, d, _, w = s.cont
         si, sj = s.stack[:2]
-        for z in ((384, 192, 96), (192, 96)):
+        for stage, z in enumerate(((384, 192, 96), (192, 96))):
+            if at > stage:
+                continue
             q = cascade(s.C, i, j, w, d, si, sj, z)
             n = int(q.max()) + 1
             c = p.contract(q, n)
             if log:
                 log(f'groups up to {z[0]} voxels: {n} nodes, {len(c.i)} relations')
             del p  # made again when it is needed: half a second against 8 bytes a relation
-            x = c.solve(None if x is None else np.rint(np.bincount(q, x, n) / np.bincount(q, minlength=n)))[q]
+            if x is not None and at < stage:
+                x = np.rint(np.bincount(q, x, n) / np.bincount(q, minlength=n))
+            x = c.solve(x, keep=keep(stage))[q]
             if log:
                 log(f'  {c.steps} cuts')
             del c, q
+            at = stage + 0.5  # labels of all nodes, not of the groups
+            keep(stage + 1 if stage else 0.5, 0)(x)
             p = s.problem(a, b)
-        x = p.solve(x)
-        ok = p.optimal
-        if log:
-            log(f'all relations: {p.steps} cuts, optimal: {ok}')
+        ok = True
+        if at < 3:
+            x = p.solve(x, keep=keep(2))
+            ok = p.optimal
+            if log:
+                log(f'all relations: {p.steps} cuts, optimal: {ok}')
+            if ok and not settle:
+                keep(2, 0)(x)
         if settle:
-            q = s.sheets(x)
-            f = np.minimum(np.bincount(q, s.cnt)[q] / settle, 1.0)
+            if at < 3:
+                q = s.sheets(x)
+                f = np.minimum(np.bincount(q, s.cnt)[q] / settle, 1.0)
+                if state and ok:
+                    np.save(state + '.f.npy', f)
+                    keep(3, 0)(x)
+            else:
+                f = np.load(state + '.f.npy')
             s.problem(a, b, f, into=p)  # the flow stays: a valid start for the cuts of the new slopes
-            x = p.solve(x)
+            x = p.solve(x, keep=keep(3))
             ok &= p.optimal
         s.final = p  # the problem that x solves, with the flow of its last cut (margin.py reads it)
         return x, bool(ok)
@@ -482,7 +517,7 @@ class Scroll:
         )
         J.pins = s.pins(J) if s.points else J.pins
         s.log(f'{s.n} slabs, {J.n} groups of patches, {len(J.i)} relations')
-        x, ok = J.solve(a, b, settle, s.log)
+        x, ok = J.solve(a, b, settle, s.log, None if s.points else s.file('state.npz'))
         s.log(f'solved, certified optimal: {ok}')
         q = J.sheets(x)
         size = np.bincount(q, J.cnt)[q]
@@ -518,6 +553,9 @@ class Scroll:
                 pitch=pitch,
                 points=me,
             )
+        for e in ('', '.f.npy'):
+            if os.path.exists(s.file('state.npz') + e):
+                os.remove(s.file('state.npz') + e)
 
     def nothing(s, k):
         """The surface file of a slab without any."""
@@ -540,8 +578,11 @@ class Scroll:
         C, N, lab, val, use, sheet, up, dn, sgn = ([] for _ in range(9))
         for j in range(max(k - 1, 0), min(k + 2, s.n)):
             p, l, r = s.load('patches', j), s.load('layers', j), s.load('relations', j)
+            if not len(l['use']):  # a slab that was left out of the solve
+                continue
             c = p['C']
             u = l['use'] & (c[:, 0] >= a - 8) & (c[:, 0] < b + 8)
+            pitch = float(l['pitch'])
             C.append(c[u])
             N.append(p['N'][u])
             lab.append(np.minimum(np.sqrt(p['cnt'][u] / 64.0), 1.0))
@@ -553,7 +594,6 @@ class Scroll:
         if not sum(map(len, C)):
             return s.nothing(k)
         C, N, size, val, sheet, up, dn, sgn = map(np.concatenate, (C, N, lab, val, sheet, up, dn, sgn))
-        pitch = float(l['pitch'])
         del p, l, r, c, u
         e = np.zeros_like(N)
         e[np.arange(len(N)), np.abs(N).argmin(1)] = 1

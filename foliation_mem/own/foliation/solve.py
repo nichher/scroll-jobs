@@ -80,7 +80,7 @@ class Problem:
             self.phi = np.zeros(len(self.i), self.lo.dtype)
         return lean.best_move(self.m, self.i, self.j, self.d, self.lo, self.hi, x, self.phi)
 
-    def solve(self, x=None, max_steps=400, log=None):
+    def solve(self, x=None, max_steps=400, log=None, keep=None):
         """Moves until no cut improves. The energy depends on differences only, so lowering a subset equals raising the rest: one failed cut proves optimality."""
         x = np.rint(self.warm() if x is None else x).astype(np.int64)
         E = self.energy(x)
@@ -92,6 +92,8 @@ class Problem:
             self.optimal = gain == 0
             if gain:
                 x = x + S
+                if keep:
+                    keep(x)
                 E2 = self.energy(x)
                 assert E2 == E - gain, (E, E2, gain)
                 if log:

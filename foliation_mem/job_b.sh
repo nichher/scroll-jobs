@@ -14,9 +14,9 @@ wait $p && rc=0 || rc=$?; tail -4 res/run_ours.log; [ $rc = 0 ]
 grep -E 'solve|direction|groups|cuts' res/run_ours.log
 sort -t, -k3n res/watch_ours.csv | tail -1; sort -t, -k2n res/watch_ours.csv | tail -1
 python $H/digest.py work turns > res/digest_ours.txt; wc -l res/digest_ours.txt
-diff base/digest_base.txt res/digest_ours.txt > res/diff.txt && echo EVERYTHING IDENTICAL || (echo DIFFERENT $(grep -c '^<' res/diff.txt); head -5 res/diff.txt)
+diff base/digest_base.txt res/digest_ours.txt > res/diff.txt && (echo EVERYTHING IDENTICAL | tee res/verdict.txt) || (echo DIFFERENT $(grep -c '^<' res/diff.txt); head -5 res/diff.txt)
 echo == extraction, both versions on this machine
 for k in 0 12; do
   PYTHONPATH=$SRC python $H/extract.py xa 3072 2048 1280 4864 2816 3712 $k; python $H/extract.py xb 3072 2048 1280 4864 2816 3712 $k
 done
-python $H/digest.py xa > res/xa.txt; python $H/digest.py xb > res/xb.txt; wc -l res/xa.txt; diff res/xa.txt res/xb.txt && echo EXTRACTION IDENTICAL
+python $H/digest.py xa > res/xa.txt; python $H/digest.py xb > res/xb.txt; wc -l res/xa.txt; diff res/xa.txt res/xb.txt && (echo EXTRACTION IDENTICAL | tee -a res/verdict.txt)

@@ -1,14 +1,19 @@
 name: Foliation memory D
 on:
-  push:
-    branches: [main]
-    paths: [foliation_mem/RUN_D]
+  workflow_dispatch:
+    inputs:
+      try: {default: '1'}
+      old: {default: ''}
+      layers: {default: ''}
+      surfs: {default: ''}
+      firsts: {default: '[0, 6, 12, 18, 24, 30, 36, 42, 48, 54, 60, 66, 72, 78]'}
 permissions:
   contents: read
   actions: read
 env: {PARTS: '52158826797', GH_TOKEN: '${{ github.token }}'}
 jobs:
   solve:
+    if: inputs.layers == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 355
     steps:
@@ -21,18 +26,24 @@ jobs:
           du -sh work; ls work/patches* | wc -l; ls work/relations* | wc -l; df -h / | tail -1
           export PROBE=$ROOT/res/probe_solve.jsonl
           find $ROOT/ours -name __pycache__ -prune -exec rm -r {} +
-          export EMPTY='0 1 2'; . $H/RUN_D
+          export EMPTY='0 1 2'; TRY=${{ inputs.try }}; OLD='${{ inputs.old }}'
+          if [ $TRY -ge 3 ]; then EMPTY='0 1 2 3 4 5'; fi   # last try: also without the nearly empty slabs 3 to 5
+          if [ -n "$OLD" ] && [ $TRY -lt 3 ]; then gh run download $OLD -R nichher/scroll-jobs -n fm-D-state -D st && mv st/* work/ || true; fi
           (while sleep 10; do echo "$(tail -1 res/watch_solve.csv) | $(tail -1 res/solve.log | cut -c1-120)"; done) & w=$!
           echo 0 | sudo tee /proc/sys/vm/swappiness; sudo swapoff -a
-          sudo -E --preserve-env=PATH,PYTHONPATH systemd-run --scope -q -p MemoryMax=14G --uid=$(id -u) --gid=$(id -g) env "PATH=$PATH" "PYTHONPATH=$PYTHONPATH" python $H/stage_c.py work solve > res/solve.log 2>&1 & p=$!
+          SW=0; if [ $TRY -ge 2 ]; then sudo fallocate -l 14G /sw && sudo chmod 600 /sw && sudo mkswap -q /sw && sudo swapon /sw && SW=12G; fi   # another try: part of the memory on disk
+          sudo -E --preserve-env=PATH,PYTHONPATH systemd-run --scope -q -p MemoryMax=14G -p MemorySwapMax=$SW --uid=$(id -u) --gid=$(id -g) env "PATH=$PATH" "PYTHONPATH=$PYTHONPATH" timeout 19000 python $H/stage_c.py work solve > res/solve.log 2>&1 & p=$!
           python $H/watch.py $p res/watch_solve.csv &
-          wait $p && rc=0 || rc=$?; kill $w; tail -40 res/solve.log; [ $rc = 0 ]; sort -t, -k2n res/watch_solve.csv | tail -1
+          wait $p && rc=0 || rc=$?; kill $w; tail -40 res/solve.log; mkdir -p state; cp work/state.npz* state/ 2>/dev/null || true; [ $rc = 0 ]; sort -t, -k2n res/watch_solve.csv | tail -1
           tar c work/layers*.npz work/region.json | zstd -T0 -3 > out/layers.tar.zst; ls -la out
       - uses: actions/upload-artifact@v4
         if: always()
-        with: {name: fm-D-res, path: ~/fm/res/, retention-days: 3}
+        with: {name: fm-D-res, path: ~/fm/res/, retention-days: 7}
       - uses: actions/upload-artifact@v4
-        with: {name: fm-D-layers, path: ~/fm/out/, retention-days: 3, compression-level: 0}
+        if: failure()
+        with: {name: fm-D-state, path: ~/fm/state/, retention-days: 7, if-no-files-found: ignore}
+      - uses: actions/upload-artifact@v4
+        with: {name: fm-D-layers, path: ~/fm/out/, retention-days: 7, compression-level: 0}
       - continue-on-error: true
         run: |
           . foliation_mem/common.sh; export PYTHONPATH=$ROOT/ours; cd $ROOT; mkdir -p score
@@ -40,26 +51,36 @@ jobs:
           python $SRC/bench/winding.py PHerc0139 data work 2>&1 | tee score/winding.log; cp work/score.json score/
       - uses: actions/upload-artifact@v4
         if: always()
-        with: {name: fm-D-score, path: ~/fm/score/, retention-days: 3, if-no-files-found: ignore}
+        with: {name: fm-D-score, path: ~/fm/score/, retention-days: 7, if-no-files-found: ignore}
   surface:
     needs: solve
+    if: always() && (needs.solve.result == 'success' || inputs.layers != '')
     runs-on: ubuntu-24.04
     timeout-minutes: 300
     strategy:
       fail-fast: false
       matrix:
-        first: [0, 6, 12, 18, 24, 30, 36, 42, 48, 54, 60, 66, 72, 78]
+        first: ${{ fromJSON(inputs.firsts) }}
     steps:
       - uses: actions/checkout@v4
         with: {fetch-depth: 1}
-      - uses: actions/download-artifact@v4
-        with: {name: fm-D-layers, path: ~/fm}
       - run: |
           . foliation_mem/common.sh; get_source; ours; export P SRC PYTHONPATH=$ROOT/ours; cd $ROOT; H=$GITHUB_WORKSPACE/foliation_mem; mkdir -p out; f=${{ matrix.first }}
-          zstd -dc layers.tar.zst | tar x
+          gh run download ${{ inputs.layers || github.run_id }} -R nichher/scroll-jobs -n fm-D-layers -D .; zstd -dc layers.tar.zst | tar x
           for a in $((f-6)) $f $((f+6)); do if [ $a -ge 0 ] && [ $a -le 78 ]; then gh run download $PARTS -R nichher/scroll-jobs -n fm-C-part-$a -D in; zstd -dc in/c$a.tar.zst | tar x; rm -r in; fi; done
           python $H/stage_c.py work surface $f $((f+5)) & p=$!
           python $H/watch.py $p watch_surf$f.csv & wait $p; sort -t, -k2n watch_surf$f.csv | tail -1
           tar c work/surface*.npz watch_surf$f.csv | zstd -T0 -3 > out/s$f.tar.zst; ls -la out
       - uses: actions/upload-artifact@v4
-        with: {name: "fm-D-surf-${{ matrix.first }}", path: ~/fm/out/, retention-days: 3, compression-level: 0}
+        with: {name: "fm-D-surf-${{ matrix.first }}", path: ~/fm/out/, retention-days: 7, compression-level: 0}
+  after:
+    needs: [solve, surface]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions: {contents: write, actions: write}
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 1}
+      - env: {LAYERS: '${{ inputs.layers }}', SURFS: '${{ inputs.surfs }}'}
+        run: bash foliation_mem/after.sh D ${{ github.run_id }} ${{ inputs.try }}

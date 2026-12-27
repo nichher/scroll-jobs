@@ -11,6 +11,8 @@ if __name__ == '__main__':
         assert not s.missing('patches') and not s.missing('relations'), (s.missing('patches'), s.missing('relations'))
         import numpy as np
         for k in map(int, os.environ.get('EMPTY', '').split()):  # slabs left out: no patches, no relations
+            if s.missing('patches') or s.missing('relations'):
+                raise SystemExit('files missing')
             for kind in ('patches', 'relations'):
                 z = s.load(kind, k)
                 s.save(f'{kind}{k:03d}.npz', **{n: z[n][:0] for n in z.files})
@@ -22,6 +24,9 @@ if __name__ == '__main__':
         out, rows, log = sys.argv[3], [], s.log
         s.log = None
         os.makedirs(out, exist_ok=True)
+        for k in s.missing('surface'):
+            log(f'WARNING: no surface of slab {k}; its height stays empty')
+            s.nothing(k)
         write_turns(s, out, 20.0, 100.0, 20000.0, 4, float(sys.argv[4]), log, rows)
         json.dump(dict(prediction=s.path, origin=BOX[0], size=BOX[1], optimal=bool(s.load('layers', 0)['optimal']), pieces=rows), open(out + '/turns.json', 'w'), indent=1)
         log(f'{len(rows)} surfaces of {len(set(r["turn"] for r in rows))} turns')

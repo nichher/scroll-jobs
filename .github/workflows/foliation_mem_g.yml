@@ -1,0 +1,69 @@
+name: Foliation memory G
+on:
+  push:
+    branches: [main]
+    paths: [foliation_mem/RUN_G]
+permissions:
+  contents: read
+  actions: read
+env: {GH_TOKEN: '${{ github.token }}'}
+jobs:
+  part:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        first: [40, 0, 5, 10, 15, 20, 25, 30, 35, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90]
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 1}
+      - run: |
+          . foliation_mem/common.sh; get_source; ours; export SRC PYTHONPATH=$ROOT/ours; cd $ROOT; a=${{ matrix.first }}; H=$GITHUB_WORKSPACE/foliation_mem; mkdir -p out axis
+          for t in 1 2 3; do python $H/patches_g.py work $a $((a+4)) && break; done   # finished slabs are kept
+          python $H/axis.py axis/axis$a.json 256 work/patches*.npz | tee axis/axis$a.log
+          tar c work/patches*.npz | zstd -T0 -3 > out/g$a.tar.zst; ls -la out work
+      - uses: actions/upload-artifact@v4
+        with: {name: "fm-G-part-${{ matrix.first }}", path: ~/fm/out/, retention-days: 7, compression-level: 0}
+      - uses: actions/upload-artifact@v4
+        with: {name: "fm-G-ax-${{ matrix.first }}", path: ~/fm/axis/, retention-days: 7}
+  check:  # the same estimate on PHerc0139, whose axis is published
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 1}
+      - run: |
+          . foliation_mem/common.sh; get_source; cd $ROOT; H=$GITHUB_WORKSPACE/foliation_mem; mkdir -p axis
+          for a in 12 30 54; do gh run download 52158826797 -R nichher/scroll-jobs -n fm-C-part-$a -D in; zstd -dc in/c$a.tar.zst | tar x --wildcards 'work/patches*'; rm -r in; done
+          python $H/axis.py axis/axis0139.json 256 work/patches*.npz > axis/axis0139.log
+          python - <<'PY' | tee axis/check0139.txt
+          import json, os, numpy as np
+          a = json.load(open('axis/axis0139.json'))['control_points']; b = json.load(open(os.environ['HOME'] + '/fm/src/bench/PHerc0139_axis_9um.json'))['control_points']
+          b = np.array(sorted([p['z'], p['y'], p['x']] for p in b)); z = np.array([p['z'] for p in a])
+          e = np.hypot(np.array([p['y'] for p in a]) - np.interp(z, b[:, 0], b[:, 1]), np.array([p['x'] for p in a]) - np.interp(z, b[:, 0], b[:, 2]))
+          print('distance to the published axis, voxels: median %.0f, 90%% %.0f, largest %.0f of %d heights' % (np.median(e), np.percentile(e, 90), e.max(), len(e)))
+          PY
+      - uses: actions/upload-artifact@v4
+        with: {name: fm-G-ax-check, path: ~/fm/axis/, retention-days: 7}
+  join:
+    needs: [part, check]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/download-artifact@v4
+        with: {pattern: fm-G-ax-*, merge-multiple: true, path: axis}
+      - uses: actions/upload-artifact@v4
+        with: {name: fm-G-axis, path: axis/, retention-days: 7}
+  after:
+    needs: join
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions: {contents: write, actions: write}
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 1}
+      - run: bash foliation_mem/after.sh G ${{ github.run_id }} 1
