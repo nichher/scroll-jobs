@@ -1,0 +1,24 @@
+name: Feed3
+on:
+  workflow_dispatch:
+    inputs:
+      instance: {required: true}
+      parts: {required: true}
+permissions:
+  contents: read
+  actions: read
+jobs:
+  c:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 1}
+      - env:
+          VAST_API_KEY: ${{ secrets.VAST_API_KEY }}
+          GH_TOKEN: ${{ github.token }}
+          I: ${{ inputs.instance }}
+          A: ${{ inputs.parts }}
+        run: |
+          pip install -q vastai==1.14.0; vastai set api-key "$VAST_API_KEY" > /dev/null
+          [[ "$I" =~ ^[0-9]+$ && "$A" =~ ^[0-9\ ]+$ ]] && timeout 3400 bash feed3.sh "$I" "$A"
