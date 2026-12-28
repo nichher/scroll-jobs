@@ -1,0 +1,26 @@
+name: Foliation seams
+on:
+  workflow_dispatch: {}
+permissions:
+  contents: read
+  actions: read
+env: {GH_TOKEN: '${{ github.token }}', PARTS: '52158826797'}
+jobs:
+  seam:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 200
+    strategy:
+      fail-fast: false
+      matrix:
+        k: [5, 11, 17, 23, 29, 35, 41, 47, 53, 59, 65, 71, 77]
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 1}
+      - run: |
+          . foliation_mem/common.sh; get_source; ours; export P SRC PYTHONPATH=$ROOT/ours; cd $ROOT; H=$GITHUB_WORKSPACE/foliation_mem; k=${{ matrix.k }}; mkdir -p kept out
+          # slabs k-1, k lie in one part, slab k+1 in the next
+          gh run download $PARTS -R nichher/scroll-jobs -n fm-C-part-$((k-5)) -D in; zstd -dc in/c$((k-5)).tar.zst | tar x -C kept --wildcards "*patches$(printf %03d $((k-1))).npz" "*patches$(printf %03d $k).npz"; rm -r in
+          gh run download $PARTS -R nichher/scroll-jobs -n fm-C-part-$((k+1)) -D in; zstd -dc in/c$((k+1)).tar.zst | tar x -C kept --wildcards "*patches$(printf %03d $((k+1))).npz"; rm -r in
+          python $H/seam.py work kept/work out $k | tee out/seam$k.log
+      - uses: actions/upload-artifact@v4
+        with: {name: "fm-C-seam-${{ matrix.k }}", path: ~/fm/out/, retention-days: 30}
