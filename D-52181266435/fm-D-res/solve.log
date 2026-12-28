@@ -1,0 +1,6 @@
+[  373.8s] 82 slabs, 24013360 groups of patches, 147997055 relations
+[  393.1s] groups up to 384 voxels: 20406834 nodes, 115823268 relations
+[ 7822.1s]   121 cuts
+[ 7836.3s] groups up to 192 voxels: 20539484 nodes, 116658846 relations
+[11516.0s]   110 cuts
+[18712.7s] all relations: 162 cuts, optimal: True

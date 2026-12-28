@@ -1,0 +1,2 @@
+2026-12-28T04:23:57Z D run 52181266435 try 1: solve did not finish: [11516.0s]   110 cuts [18712.7s] all relations: 162 cuts, optimal: True  20398,8380,8391,2,6652,45.2
+2026-12-28T04:23:57Z D run 52181266435 try 1: starts foliation_mem_d.yml -f try=2 -f old=52181266435
