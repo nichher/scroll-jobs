@@ -3,10 +3,11 @@ on:
   workflow_dispatch:
     inputs:
       variants: {required: true}   # JSON list of JSON strings
+      base: {default: '52143102357'}   # run with the patches and relations
 permissions:
   contents: read
   actions: read
-env: {BASE: '52143102357', GH_TOKEN: '${{ github.token }}'}
+env: {BASE: '${{ inputs.base }}', GH_TOKEN: '${{ github.token }}'}
 jobs:
   v:
     runs-on: ubuntu-24.04
