@@ -29,6 +29,10 @@ def changed(kind, k):
     if 'near' in v:
         sw[sd < v['near'][0] * m] *= np.float32(v['near'][1])
     r['cw'], r['sw'] = cw, sw
+    if 'same' in v:  # facing patches closer than this may be one wrap (a split sheet): at least 0 apart
+        r['sc'] = r['sc'].astype(np.int16) - (sd < v['same'])
+    if 'two' in v:  # farther than this: a wrap is missing between them, at least 2 apart
+        r['sc'] = r['sc'].astype(np.int16) + (sd > v['two'])
     return r
 
 s.load = changed
@@ -67,61 +71,39 @@ r['points'] = int(ok.sum())
 for g in (0, 1):  # the two groups of traces apart: choose on one, confirm on the other
     r[f'exact_group{g}'] = W.score(Wd, V, group, ok & (group == g), at)['exact']
 r['variant'] = v
-if 'relabel' in v:  # no traces used: a smooth radius over (height, winding) of the big sheet; a patch that fits a neighbouring wrap better moves there
-    UB, ZB = 16, 64  # bins per turn and height of a bin in voxels
-    axis = io.load_umbilicus(SRC + '/bench/PHerc0139_axis_9um.json')
-    parts = []
+if v.get('diag'):  # how the true difference of two related patches (from the traces) depends on their distance or weight
+    from scipy.spatial import cKDTree
+    th = s.axis.turn(P)
+    BINS = dict(s=np.r_[0, 3, 4, 5, 6, 8, 10, 12, 14, 16, 20, 24, 28, 32, 36, 41.0], c=np.r_[0, .02, .05, .1, .2, .4, .7, 1, 1.5, 9.0])
+    out = {}
     for k in range(s.n):
-        p, l = s.load('patches', k), s.load('layers', k)
-        C, sh = p['C'], l['sheet']
-        u = l['x'].astype(np.float32) + s.load('relations', k)['turn'].astype(np.float32)
-        zz = np.arange(k * s.slab, (k + 1) * s.slab + 8, 8)
-        cen = np.array([axis(z + s.origin[0]) for z in zz])
-        r = np.hypot(C[:, 1] + s.origin[1] - np.interp(C[:, 0], zz, cen[:, 1]), C[:, 2] + s.origin[2] - np.interp(C[:, 0], zz, cen[:, 2])).astype(np.float32)
-        parts.append((l['x'].astype(np.int32), u, r, np.clip(C[:, 0] // ZB, 0, s.n * s.slab // ZB).astype(np.int16), sh))
-    top = max(int(t[4].max()) for t in parts)
-    big = sum(np.bincount(t[4][t[4] >= 0], minlength=top + 1) for t in parts).argmax()
-    u0 = int(min(t[1][t[4] == big].min() for t in parts) * UB) - 2 * UB
-    nu = int(max(t[1][t[4] == big].max() for t in parts) * UB) - u0 + 2 * UB
-    nz = s.n * s.slab // ZB + 1
-    from scipy.ndimage import uniform_filter
-    for trial in v['relabel']:
-        hz, margin, rounds = trial
-        xs = [t[0].copy() for t in parts]
-        for n in range(rounds):
-            R = None
-            for near in (None, 1):  # a plain mean, then the mean of the patches near it
-                S, N = np.zeros(nz * nu), np.zeros(nz * nu)
-                for x, (x0, u, r, z, sh) in zip(xs, parts):
-                    m = sh == big
-                    c = z[m].astype(np.int64) * nu + np.clip(np.rint((u[m] + (x[m] - x0[m])) * UB).astype(np.int64) - u0, 0, nu - 1)
-                    rm = r[m]
-                    if near is not None:
-                        keep = np.abs(rm - R.ravel()[c]) < gapw
-                        c, rm = c[keep], rm[keep]
-                    S += np.bincount(c, rm, nz * nu)
-                    N += np.bincount(c, minlength=nz * nu)
-                S, N = S.reshape(nz, nu), N.reshape(nz, nu)
-                size = (2 * hz + 1, 3)
-                S, N = uniform_filter(S, size, mode='constant'), uniform_filter(N, size, mode='constant')
-                R = np.where(N > 1e-6, S / np.maximum(N, 1e-9), np.nan)
-                gapw = np.nanmedian(np.abs(R[:, UB:] - R[:, :-UB]))  # radius between two wraps
-            moved = 0
-            for x, (x0, u, r, z, sh) in zip(xs, parts):
-                m = np.nonzero(sh == big)[0]
-                b = np.rint((u[m] + (x[m] - x0[m])) * UB).astype(np.int64) - u0
-                d = np.stack([np.abs(r[m] - R[z[m], np.clip(b + j * UB, 0, nu - 1)]) for j in (0, -1, 1)])
-                d[np.isnan(d)] = np.inf
-                j = d[1:].argmin(0)
-                go = d[1:][j, np.arange(len(m))] < margin * d[0]
-                x[m[go]] += np.where(j[go] == 0, -1, 1)
-                moved += int(go.sum())
-            print('relabel', trial, 'round', n + 1, 'moved', moved, 'gap between wraps %.1f' % gapw, flush=True)
-            Wd, sheet, near_ = W.Solved(s, x=xs)(P)
-            ok2 = near_ & good
-            q = W.score(Wd, V, group, ok2, at)
-            q.update(relabel=trial, round=n + 1, exact_group0=W.score(Wd, V, group, ok2 & (group == 0), at)['exact'], exact_group1=W.score(Wd, V, group, ok2 & (group == 1), at)['exact'], points=int(ok2.sum()), variant=v)
-            print('SCORE', json.dumps(q), flush=True)
+        p, l, rr = s.load('patches', k), s.load('layers', k), s.load('relations', k)
+        C, turn, x = p['C'], rr['turn'].astype(np.float64), l['x'].astype(int)
+        m = np.nonzero(good & (at == k))[0]
+        if len(m) < 10:
+            continue
+        dd, i = cKDTree(P[m]).query(C, distance_upper_bound=4.0)
+        has = np.isfinite(dd)
+        i = m[np.minimum(i, len(m) - 1)]
+        xt = np.rint(V[i] - turn - W.wrap(th[i] - turn)).astype(int)
+        g = group[i]
+        zone = 'low' if k < 3 else 'mid' if k < 13 else 'high'
+        for e, dk, val in (('s', 'sc', 'sd'), ('c', 'cd', 'cw')):
+            a = (rr[e + 'ik'] == 0) & (rr[e + 'jk'] == 0)
+            I, J = rr[e + 'i'][a], rr[e + 'j'][a]
+            u = has[I] & has[J] & (g[I] == g[J])
+            I, J, d0, val_ = I[u], J[u], rr[dk][a][u].astype(int), rr[val][a][u]
+            t, ts = xt[J] - xt[I] - d0, x[J] - x[I] - d0
+            kinds = [(e, np.ones(len(I), bool))] if e == 's' else [('c', ~rr['bridge'][a][u]), ('bridge', rr['bridge'][a][u])]
+            for name, sel in kinds:
+                bins = BINS[e]
+                bb = np.clip(np.digitize(val_[sel], bins) - 1, 0, len(bins) - 2)
+                H = out.setdefault(zone + ' ' + name, np.zeros((3, len(bins) - 1, 6)))
+                np.add.at(H[0], (bb, np.clip(t[sel], -2, 3) + 2), 1)
+                np.add.at(H[1], (bb, np.clip(ts[sel], -2, 3) + 2), 1)
+                np.add.at(H[2], (bb, np.clip(t[sel], -2, 3) + 2), ts[sel] == t[sel])
+    for name, H in out.items():
+        print('DIAG', json.dumps(dict(name=name, bins=BINS['s' if name.endswith(' s') else 'c'].tolist(), true=H[0].tolist(), solved=H[1].tolist(), agree=H[2].tolist())), flush=True)
 if v.get('dump'):  # where the errors are: a sample of the points with their error
     e = np.rint(Wd - V).astype(int)
     for g in (0, 1):
