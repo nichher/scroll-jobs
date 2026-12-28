@@ -2,3 +2,5 @@
 2026-12-28T04:23:57Z D run 52181266435 try 1: starts foliation_mem_d.yml -f try=2 -f old=52181266435
 2026-12-28T10:02:54Z D run 52224577007 try 1: solve did not finish: [ 8125.9s] groups up to 192 voxels: 20539484 nodes, 116658846 relations [11935.6s]   110 cuts  18600,8651,8661,3,6407,45.1
 2026-12-28T10:02:54Z D run 52224577007 try 1: starts foliation_mem_d.yml -f try=2 -f old=52224577007
+2026-12-28T15:03:58Z D run 52271810354 try 2: surface parts missing: ,0
+2026-12-28T15:03:58Z D run 52271810354 try 2: starts foliation_mem_d.yml -f try=3 -f layers=52271810354 -f surfs= 52271810354 -f firsts=[0]

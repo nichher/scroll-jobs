@@ -1,0 +1,4 @@
+[  395.7s] 82 slabs, 24013360 groups of patches, 147997055 relations
+[  397.2s] going on in stage 2.0
+[ 2064.8s] all relations: 71 cuts, optimal: True
+[13042.4s] solved, certified optimal: True
