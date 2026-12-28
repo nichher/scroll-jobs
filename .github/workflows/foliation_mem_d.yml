@@ -32,7 +32,7 @@ jobs:
           (while sleep 10; do echo "$(tail -1 res/watch_solve.csv) | $(tail -1 res/solve.log | cut -c1-120)"; done) & w=$!
           echo 0 | sudo tee /proc/sys/vm/swappiness; sudo swapoff -a
           SW=0; if [ $TRY -ge 2 ]; then sudo fallocate -l 14G /sw && sudo chmod 600 /sw && sudo mkswap -q /sw && sudo swapon /sw && SW=12G; fi   # another try: part of the memory on disk
-          sudo -E --preserve-env=PATH,PYTHONPATH systemd-run --scope -q -p MemoryMax=14G -p MemorySwapMax=$SW --uid=$(id -u) --gid=$(id -g) env "PATH=$PATH" "PYTHONPATH=$PYTHONPATH" timeout 19000 python $H/stage_c.py work solve > res/solve.log 2>&1 & p=$!
+          sudo -E --preserve-env=PATH,PYTHONPATH systemd-run --scope -q -p MemoryMax=14G -p MemorySwapMax=$SW --uid=$(id -u) --gid=$(id -g) env "PATH=$PATH" "PYTHONPATH=$PYTHONPATH" timeout -s KILL 18600 python $H/stage_c.py work solve > res/solve.log 2>&1 & p=$!
           python $H/watch.py $p res/watch_solve.csv &
           wait $p && rc=0 || rc=$?; kill $w; tail -40 res/solve.log; mkdir -p state; cp work/state.npz* state/ 2>/dev/null || true; [ $rc = 0 ]; sort -t, -k2n res/watch_solve.csv | tail -1
           tar c work/layers*.npz work/region.json | zstd -T0 -3 > out/layers.tar.zst; ls -la out
@@ -40,7 +40,7 @@ jobs:
         if: always()
         with: {name: fm-D-res, path: ~/fm/res/, retention-days: 7}
       - uses: actions/upload-artifact@v4
-        if: failure()
+        if: always()
         with: {name: fm-D-state, path: ~/fm/state/, retention-days: 7, if-no-files-found: ignore}
       - uses: actions/upload-artifact@v4
         with: {name: fm-D-layers, path: ~/fm/out/, retention-days: 7, compression-level: 0}
