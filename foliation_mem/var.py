@@ -67,6 +67,61 @@ r['points'] = int(ok.sum())
 for g in (0, 1):  # the two groups of traces apart: choose on one, confirm on the other
     r[f'exact_group{g}'] = W.score(Wd, V, group, ok & (group == g), at)['exact']
 r['variant'] = v
+if 'relabel' in v:  # no traces used: a smooth radius over (height, winding) of the big sheet; a patch that fits a neighbouring wrap better moves there
+    UB, ZB = 16, 64  # bins per turn and height of a bin in voxels
+    axis = io.load_umbilicus(SRC + '/bench/PHerc0139_axis_9um.json')
+    parts = []
+    for k in range(s.n):
+        p, l = s.load('patches', k), s.load('layers', k)
+        C, sh = p['C'], l['sheet']
+        u = l['x'].astype(np.float32) + s.load('relations', k)['turn'].astype(np.float32)
+        zz = np.arange(k * s.slab, (k + 1) * s.slab + 8, 8)
+        cen = np.array([axis(z + s.origin[0]) for z in zz])
+        r = np.hypot(C[:, 1] + s.origin[1] - np.interp(C[:, 0], zz, cen[:, 1]), C[:, 2] + s.origin[2] - np.interp(C[:, 0], zz, cen[:, 2])).astype(np.float32)
+        parts.append((l['x'].astype(np.int32), u, r, (C[:, 0] // ZB).astype(np.int16), sh))
+    top = max(int(t[4].max()) for t in parts)
+    big = sum(np.bincount(t[4], minlength=top + 1) for t in parts).argmax()
+    u0 = int(min(t[1][t[4] == big].min() for t in parts) * UB) - 2 * UB
+    nu = int(max(t[1][t[4] == big].max() for t in parts) * UB) - u0 + 2 * UB
+    nz = s.n * s.slab // ZB + 1
+    from scipy.ndimage import uniform_filter
+    for trial in v['relabel']:
+        hz, margin, rounds = trial
+        xs = [t[0].copy() for t in parts]
+        for n in range(rounds):
+            R = None
+            for near in (None, 1):  # a plain mean, then the mean of the patches near it
+                S, N = np.zeros(nz * nu), np.zeros(nz * nu)
+                for x, (x0, u, r, z, sh) in zip(xs, parts):
+                    m = sh == big
+                    c = z[m].astype(np.int64) * nu + np.rint((u[m] + (x[m] - x0[m])) * UB).astype(np.int64) - u0
+                    rm = r[m]
+                    if near is not None:
+                        keep = np.abs(rm - R.ravel()[c]) < gapw
+                        c, rm = c[keep], rm[keep]
+                    S += np.bincount(c, rm, nz * nu)
+                    N += np.bincount(c, minlength=nz * nu)
+                S, N = S.reshape(nz, nu), N.reshape(nz, nu)
+                size = (2 * hz + 1, 3)
+                S, N = uniform_filter(S, size, mode='constant'), uniform_filter(N, size, mode='constant')
+                R = np.where(N > 1e-6, S / np.maximum(N, 1e-9), np.nan)
+                gapw = np.nanmedian(np.abs(R[:, UB:] - R[:, :-UB]))  # radius between two wraps
+            moved = 0
+            for x, (x0, u, r, z, sh) in zip(xs, parts):
+                m = np.nonzero(sh == big)[0]
+                b = np.rint((u[m] + (x[m] - x0[m])) * UB).astype(np.int64) - u0
+                d = np.stack([np.abs(r[m] - R[z[m], np.clip(b + j * UB, 0, nu - 1)]) for j in (0, -1, 1)])
+                d[np.isnan(d)] = np.inf
+                j = d[1:].argmin(0)
+                go = d[1:][j, np.arange(len(m))] < margin * d[0]
+                x[m[go]] += np.where(j[go] == 0, -1, 1)
+                moved += int(go.sum())
+            print('relabel', trial, 'round', n + 1, 'moved', moved, 'gap between wraps %.1f' % gapw, flush=True)
+            Wd, sheet, near_ = W.Solved(s, x=xs)(P)
+            ok2 = near_ & good
+            q = W.score(Wd, V, group, ok2, at)
+            q.update(relabel=trial, round=n + 1, exact_group0=W.score(Wd, V, group, ok2 & (group == 0), at)['exact'], exact_group1=W.score(Wd, V, group, ok2 & (group == 1), at)['exact'], points=int(ok2.sum()), variant=v)
+            print('SCORE', json.dumps(q), flush=True)
 if v.get('dump'):  # where the errors are: a sample of the points with their error
     e = np.rint(Wd - V).astype(int)
     for g in (0, 1):
