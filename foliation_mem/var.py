@@ -104,6 +104,45 @@ if v.get('diag'):  # how the true difference of two related patches (from the tr
                 np.add.at(H[2], (bb, np.clip(t[sel], -2, 3) + 2), ts[sel] == t[sel])
     for name, H in out.items():
         print('DIAG', json.dumps(dict(name=name, bins=BINS['s' if name.endswith(' s') else 'c'].tolist(), true=H[0].tolist(), solved=H[1].tolist(), agree=H[2].tolist())), flush=True)
+if v.get('diag2'):  # between two consecutive traces: surfaces of the prediction that belong to neither, against the change of the error
+    from scipy.spatial import cKDTree
+    e2 = np.rint(Wd - V).astype(int)
+    for g in (0, 1):
+        u, c = np.unique(e2[ok & (group == g)], return_counts=True)
+        e2[group == g] -= u[c.argmax()]
+    out2 = np.zeros((3, 3, 4))
+    gaps = [[], [], []]
+    tt = np.linspace(0, 1, 26)[1:-1]
+    for k in range(s.n):
+        p = s.load('patches', k)
+        C, N = p['C'], p['N']
+        tree = cKDTree(C)
+        m = np.nonzero(ok & (at == k))[0]
+        zone = 0 if k < 3 else 1 if k < 13 else 2
+        for n in np.unique(L[m]):
+            a, bb = m[L[m] == n][::5], m[L[m] == n + 1]
+            if len(a) < 10 or len(bb) < 10:
+                continue
+            dd, j = cKDTree(P[bb]).query(P[a], distance_upper_bound=45.0)
+            u = np.isfinite(dd) & (dd > 9)
+            a, j, dd = a[u], bb[j[u]], dd[u]
+            if not len(a):
+                continue
+            pts = P[a][:, None] + tt[None, :, None] * (P[j] - P[a])[:, None]
+            q = pts.reshape(-1, 3)
+            dq, i = tree.query(q, distance_upper_bound=9.0)
+            i = np.minimum(i, len(C) - 1)
+            hit = np.isfinite(dq) & (np.abs(np.einsum('ij,ij->i', q - C[i], N[i])) < 1.5)
+            hit = hit.reshape(len(a), -1)
+            pos = tt[None] * dd[:, None]
+            hit &= (pos > 4.5) & (dd[:, None] - pos > 4.5)
+            runs = (hit[:, 1:] & ~hit[:, :-1]).sum(1) + hit[:, 0]
+            np.add.at(out2[zone], (np.clip(e2[j] - e2[a], -1, 1) + 1, np.minimum(runs, 3)), 1)
+            gaps[zone].append(np.c_[dd, np.clip(e2[j] - e2[a], -1, 1), np.minimum(runs, 3)])
+    for zn, name in enumerate(('low', 'mid', 'high')):
+        G = np.concatenate(gaps[zn]) if gaps[zn] else np.zeros((0, 3))
+        med = {f'{int(de)},{int(r_)}': [int(((G[:, 1] == de) & (G[:, 2] == r_)).sum()), float(np.median(G[(G[:, 1] == de) & (G[:, 2] == r_), 0])) if ((G[:, 1] == de) & (G[:, 2] == r_)).any() else 0] for de in (-1, 0, 1) for r_ in (0, 1, 2, 3)}
+        print('DIAG2', json.dumps(dict(zone=name, table=out2[zn].tolist(), count_and_median_distance=med)), flush=True)
 if v.get('dump'):  # where the errors are: a sample of the points with their error
     e = np.rint(Wd - V).astype(int)
     for g in (0, 1):
