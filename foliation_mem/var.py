@@ -67,5 +67,15 @@ r['points'] = int(ok.sum())
 for g in (0, 1):  # the two groups of traces apart: choose on one, confirm on the other
     r[f'exact_group{g}'] = W.score(Wd, V, group, ok & (group == g), at)['exact']
 r['variant'] = v
+if v.get('dump'):  # where the errors are: a sample of the points with their error
+    e = np.rint(Wd - V).astype(int)
+    for g in (0, 1):
+        u, c = np.unique(e[ok & (group == g)], return_counts=True)
+        e[group == g] -= u[c.argmax()]
+    i = np.random.default_rng(0).choice(np.nonzero(ok)[0], 600000, replace=False)
+    Q = P[i]
+    ax = s.axis
+    cen = np.array([ax.centre(z + s.origin[0]) - s.origin for z in Q[::1000, 0]]) if hasattr(ax, 'centre') else None
+    np.savez_compressed(work + '/points.npz', P=Q.astype(np.float32), e=e[i].astype(np.int8), L=L[i].astype(np.int16), turn=ax.turn(Q).astype(np.float32), sheet=sheet[i].astype(np.int32), V=V[i].astype(np.float32))
 print('SCORE', json.dumps(r), flush=True)
 json.dump(r, open(work + '/score.json', 'w'), indent=1)
