@@ -1,0 +1,2 @@
+2026-12-28T15:19:12Z D run 52321634618 try 3: layers 52271810354, surfaces from  52271810354 52321634618, still missing: ,0
+2026-12-28T15:19:12Z D run 52321634618 try 3: starts foliation_mem_e.yml -f try=1 -f layers=52271810354 -f surfs= 52271810354 52321634618
