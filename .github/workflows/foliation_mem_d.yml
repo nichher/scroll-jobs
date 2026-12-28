@@ -27,8 +27,12 @@ jobs:
           export PROBE=$ROOT/res/probe_solve.jsonl
           find $ROOT/ours -name __pycache__ -prune -exec rm -r {} +
           export EMPTY='0 1 2'; TRY=${{ inputs.try }}; OLD='${{ inputs.old }}'
-          if [ $TRY -ge 3 ]; then EMPTY='0 1 2 3 4 5'; fi   # last try: also without the nearly empty slabs 3 to 5
-          if [ -n "$OLD" ] && [ $TRY -lt 3 ]; then gh run download $OLD -R nichher/scroll-jobs -n fm-D-state -D st && mv st/* work/ || true; fi
+          if [ -n "$OLD" ]; then gh run download $OLD -R nichher/scroll-jobs -n fm-D-state -D st || true; fi
+          # a state past the coarse stages is worth more than a smaller problem: the last try goes on from it
+          FAR=0; if [ -f st/state.npz ] && python -c "import numpy as np, sys; sys.exit(float(np.load('st/state.npz')['at']) < 2)"; then FAR=1; fi
+          if [ $TRY -ge 3 ] && [ $FAR = 0 ]; then EMPTY='0 1 2 3 4 5'; fi   # last try from nothing: also without the nearly empty slabs 3 to 5
+          if [ -d st ] && { [ $TRY -lt 3 ] || [ $FAR = 1 ]; }; then mv st/* work/; fi
+          echo "try $TRY, empty slabs $EMPTY, old state far enough: $FAR"
           (while sleep 10; do echo "$(tail -1 res/watch_solve.csv) | $(tail -1 res/solve.log | cut -c1-120)"; done) & w=$!
           echo 0 | sudo tee /proc/sys/vm/swappiness; sudo swapoff -a
           SW=0; if [ $TRY -ge 2 ]; then sudo fallocate -l 14G /sw && sudo chmod 600 /sw && sudo mkswap -q /sw && sudo swapon /sw && SW=12G; fi   # another try: part of the memory on disk
