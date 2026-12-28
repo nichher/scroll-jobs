@@ -1,0 +1,2 @@
+2026-12-28T10:02:54Z D run 52224577007 try 1: solve did not finish: [ 8125.9s] groups up to 192 voxels: 20539484 nodes, 116658846 relations [11935.6s]   110 cuts  18600,8651,8661,3,6407,45.1
+2026-12-28T10:02:54Z D run 52224577007 try 1: starts foliation_mem_d.yml -f try=2 -f old=52224577007
