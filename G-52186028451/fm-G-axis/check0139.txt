@@ -1,0 +1,1 @@
+distance to the published axis, voxels: median 442, 90% 1569, largest 1634 of 36 heights
