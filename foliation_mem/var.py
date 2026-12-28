@@ -5,9 +5,9 @@ robust [alpha, rounds] (solve, weaken the relations the optimum violates to alph
 import glob, json, os, sys
 import numpy as np
 SRC = os.environ['SRC']
+from foliation import io, scroll  # ours (PYTHONPATH), before winding.py puts the original first
 sys.path.insert(0, SRC + '/bench')
 import winding as W
-from foliation import io, scroll
 
 work, root, v = sys.argv[1], sys.argv[2], json.loads(sys.argv[3])
 me = json.load(open(work + '/region.json'))
@@ -36,7 +36,7 @@ if 'robust' in v:
     once = scroll.Joint.solve
     def robust(J, a=1.0, b=0.05, settle=8000, log=None, state=None):
         alpha, rounds = v['robust']
-        x, ok = once(J, a, b, settle, log, None)
+        x, ok = once(J, a, b, settle, log)
         w0 = J.w.copy()
         for n in range(rounds):
             t = x[J.j] - x[J.i] - J.d
@@ -44,7 +44,7 @@ if 'robust' in v:
             bad[:J.first] = t[:J.first] != 0
             J.w = np.where(bad, w0 * np.float32(alpha), w0).astype(w0.dtype)
             log(f'robust round {n + 1}: {int(bad.sum())} of {len(bad)} relations violated')
-            x, ok = once(J, a, b, settle, log, None)
+            x, ok = once(J, a, b, settle, log)
         J.w = w0
         return x, ok
     scroll.Joint.solve = robust
