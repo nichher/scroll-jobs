@@ -1,0 +1,34 @@
+name: Foliation context variants
+on:
+  workflow_dispatch:
+    inputs:
+      variants: {required: true}   # JSON list of "LO HI {json}" strings
+permissions:
+  contents: read
+  actions: read
+env: {PARTS: '52158826797', SEAMS: '52357218694', GH_TOKEN: '${{ github.token }}'}
+jobs:
+  v:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        v: ${{ fromJSON(inputs.variants) }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 1}
+      - env: {V: '${{ matrix.v }}'}
+        run: |
+          . foliation_mem/common.sh; get_source; ours; export P SRC PYTHONPATH=$ROOT/ours; cd $ROOT; H=$GITHUB_WORKSPACE/foliation_mem; mkdir -p res
+          set -- $V; lo=$1; hi=$2; shift 2; j="$*"
+          sudo mkdir -p /mnt/w && sudo chown $(id -u) /mnt/w; mkdir /mnt/w/work /mnt/w/in /mnt/w/work/piece; ln -s /mnt/w/work work
+          sudo fallocate -l 20G /sw && sudo chmod 600 /sw && sudo mkswap -q /sw && sudo swapon /sw
+          for a in $(seq $((lo / 6 * 6)) 6 $(((hi - 1) / 6 * 6))); do gh run download $PARTS -R nichher/scroll-jobs -n fm-C-part-$a -D /mnt/w/in; zstd -dc /mnt/w/in/c$a.tar.zst | tar x -C /mnt/w; rm /mnt/w/in/c$a.tar.zst; done
+          for k in 11 23 47 53 71; do f=$(printf 'relations%03d.npz' $k); if [ -f work/$f ]; then gh run download $SEAMS -R nichher/scroll-jobs -n fm-C-seam-$k -D /mnt/w/in; mv /mnt/w/in/$f work/$f; rm -f /mnt/w/in/*; fi; done
+          du -sh /mnt/w/work; python $SRC/bench/bench.py traces data
+          echo "slabs $lo..$hi $j"; python $H/ctx.py work data $lo $hi "$j" 2>&1 | tee res/ctx.log; cp work/score.json res/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: 'fm-ctx-${{ strategy.job-index }}', path: ~/fm/res/, retention-days: 14}
