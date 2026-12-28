@@ -70,6 +70,7 @@ jobs:
         with: {fetch-depth: 1}
       - run: |
           . foliation_mem/common.sh; get_source; ours; export P SRC PYTHONPATH=$ROOT/ours; cd $ROOT; H=$GITHUB_WORKSPACE/foliation_mem; mkdir -p out; f=${{ matrix.first }}
+          sudo fallocate -l 24G /sw && sudo chmod 600 /sw && sudo mkswap -q /sw && sudo swapon /sw   # the lowest part needs more than the 16 GB of the runner
           gh run download ${{ inputs.layers || github.run_id }} -R nichher/scroll-jobs -n fm-D-layers -D .; zstd -dc layers.tar.zst | tar x
           for a in $((f-6)) $f $((f+6)); do if [ $a -ge 0 ] && [ $a -le 78 ]; then gh run download $PARTS -R nichher/scroll-jobs -n fm-C-part-$a -D in; zstd -dc in/c$a.tar.zst | tar x; rm -r in; fi; done
           python $H/stage_c.py work surface $f $((f+5)) & p=$!
