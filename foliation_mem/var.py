@@ -78,9 +78,9 @@ if 'relabel' in v:  # no traces used: a smooth radius over (height, winding) of 
         zz = np.arange(k * s.slab, (k + 1) * s.slab + 8, 8)
         cen = np.array([axis(z + s.origin[0]) for z in zz])
         r = np.hypot(C[:, 1] + s.origin[1] - np.interp(C[:, 0], zz, cen[:, 1]), C[:, 2] + s.origin[2] - np.interp(C[:, 0], zz, cen[:, 2])).astype(np.float32)
-        parts.append((l['x'].astype(np.int32), u, r, (C[:, 0] // ZB).astype(np.int16), sh))
+        parts.append((l['x'].astype(np.int32), u, r, np.clip(C[:, 0] // ZB, 0, s.n * s.slab // ZB).astype(np.int16), sh))
     top = max(int(t[4].max()) for t in parts)
-    big = sum(np.bincount(t[4], minlength=top + 1) for t in parts).argmax()
+    big = sum(np.bincount(t[4][t[4] >= 0], minlength=top + 1) for t in parts).argmax()
     u0 = int(min(t[1][t[4] == big].min() for t in parts) * UB) - 2 * UB
     nu = int(max(t[1][t[4] == big].max() for t in parts) * UB) - u0 + 2 * UB
     nz = s.n * s.slab // ZB + 1
@@ -94,7 +94,7 @@ if 'relabel' in v:  # no traces used: a smooth radius over (height, winding) of 
                 S, N = np.zeros(nz * nu), np.zeros(nz * nu)
                 for x, (x0, u, r, z, sh) in zip(xs, parts):
                     m = sh == big
-                    c = z[m].astype(np.int64) * nu + np.rint((u[m] + (x[m] - x0[m])) * UB).astype(np.int64) - u0
+                    c = z[m].astype(np.int64) * nu + np.clip(np.rint((u[m] + (x[m] - x0[m])) * UB).astype(np.int64) - u0, 0, nu - 1)
                     rm = r[m]
                     if near is not None:
                         keep = np.abs(rm - R.ravel()[c]) < gapw
