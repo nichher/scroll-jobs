@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        k: [5, 11, 17, 23, 29, 35, 41, 47, 53, 59, 65, 71, 77]
+        k: [11, 23, 47, 53, 71]   # the boundaries whose links the solve did not honour
     steps:
       - uses: actions/checkout@v4
         with: {fetch-depth: 1}

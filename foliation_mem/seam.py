@@ -28,7 +28,7 @@ if __name__ == '__main__':
         print(f'slab {k + d}: {len(old["C"])} kept, {len(new["C"])} fresh, same centre {np.mean(i >= 0):.4f}, same place in the list {np.mean(i == np.arange(len(i))):.4f}')
     assert 0 in where and 1 in where and min(np.mean(where[d] >= 0) for d in (0, 1)) > 0.98, 'the fresh patches are not the kept ones'
     print('keys', {e: v.shape for e, v in r.items()})
-    assert set(r) == {'ci', 'cj', 'cik', 'cjk', 'cd', 'cw', 'si', 'sj', 'sik', 'sjk', 'sc', 'sw', 'turn', 'sign'} or print('other keys present'), set(r)
+    assert set(r) == {'ci', 'cj', 'cik', 'cjk', 'cd', 'cw', 'bridge', 'si', 'sj', 'sik', 'sjk', 'sc', 'sw', 'sd', 'turn', 'sign'}, set(r)
     for e in 'cs':
         ok = np.ones(len(r[e + 'i']), bool)
         ends = {}
@@ -45,7 +45,9 @@ if __name__ == '__main__':
             ends[a] = to
         print(f'{e}: {ok.sum()} of {len(ok)} links kept')
         n = len(ok)
-        for name in [x for x in r if x.startswith(e) and x != 'sign' and len(r[x]) == n]:
+        names = [x for x in r if (x.startswith(e) and x != 'sign') or (e == 'c' and x == 'bridge')]
+        assert all(len(r[x]) == n for x in names), names
+        for name in names:
             r[name] = (ends[name[1]].astype(r[name].dtype) if name[1:] in ('i', 'j') else r[name])[ok]
     m = len(np.load(f'{kept}/patches{k:03d}.npz')['C'])
     i = where[0]
