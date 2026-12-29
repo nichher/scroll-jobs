@@ -27,6 +27,7 @@ jobs:
           sudo fallocate -l 12G /sw && sudo chmod 600 /sw && sudo mkswap -q /sw && sudo swapon /sw
           for n in fm-A-rel fm-patches-0 fm-patches-4 fm-patches-8 fm-patches-12 fm-patches-16; do gh run download $BASE -R nichher/scroll-jobs -n $n -D /mnt/w/in; for f in /mnt/w/in/*.zst; do zstd -dc $f | tar x -C /mnt/w; rm $f; done; done
           du -sh /mnt/w/work; python $SRC/bench/bench.py traces data
+          pip install -q scikit-learn==1.5.2
           echo "variant $V"; python $H/var.py work data "$V" 2>&1 | tee res/var.log; cp work/score.json res/; cp work/points.npz res/ 2>/dev/null || true
       - uses: actions/upload-artifact@v4
         if: always()

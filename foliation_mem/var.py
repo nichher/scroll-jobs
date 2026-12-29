@@ -1,6 +1,7 @@
 """One variant of the 19-slab solve on saved patches and relations, scored like bench/winding.py: python var.py WORK ROOT '{"b": 0.1}'
 Keys (all optional): a b settle | cwp swp (weights to this power) | bridge (factor on contacts across gaps)
 gap [g, f] (stacking with a gap over g x the median gap weighted by f) | near [h, f] (the same below h x the median)
+clf {...} (see clf.py)
 robust [alpha, rounds] (solve, weaken the relations the optimum violates to alpha of their weight, solve again)."""
 import glob, json, os, sys
 import numpy as np
@@ -29,6 +30,15 @@ def changed(kind, k):
         sw[sd > v['gap'][0] * m] *= np.float32(v['gap'][1])
     if 'near' in v:
         sw[sd < v['near'][0] * m] *= np.float32(v['near'][1])
+    if 'clf' in v:
+        if 'C' not in ORA:
+            from clf import Clf
+            Pt, Vt, Lt = W.traces(root, s)
+            ORA['C'] = Clf(s, load, (Pt, Vt, Lt), W.wrap, v['clf'])
+            ORA['F'] = {}
+        if k not in ORA['F']:
+            ORA['F'][k] = ORA['C'].apply(k, r)
+        cw, sw = cw * ORA['F'][k][0], sw * ORA['F'][k][1]
     r['cw'], r['sw'] = cw, sw
     if 'oracle' in v:  # an upper bound, not a method: relations that the traces contradict are taken out (contacts) or set right (stacking)
         from scipy.spatial import cKDTree
