@@ -1,0 +1,36 @@
+name: Keep artifacts
+# Copies every artifact of a run into this run, so that work which still needs them outlives their expiry.
+on:
+  workflow_dispatch:
+    inputs:
+      run: {required: true}
+      days: {default: '45'}
+permissions:
+  contents: read
+  actions: read
+env: {GH_TOKEN: '${{ github.token }}', RUN: '${{ inputs.run }}', REPO: '${{ github.repository }}'}
+jobs:
+  list:
+    runs-on: ubuntu-24.04
+    outputs:
+      names: ${{ steps.l.outputs.names }}
+    steps:
+      - id: l
+        run: echo "names=$(gh api "repos/$REPO/actions/runs/$RUN/artifacts" --paginate --jq '.artifacts[].name' | jq -R . | jq -c -s .)" >> "$GITHUB_OUTPUT"
+  keep:
+    needs: list
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        name: ${{ fromJSON(needs.list.outputs.names) }}
+    steps:
+      - env: {NAME: '${{ matrix.name }}'}
+        run: |
+          sudo mkdir -p /mnt/k && sudo chown "$(id -u)" /mnt/k
+          gh run download "$RUN" -R "$REPO" -n "$NAME" -D /mnt/k
+          du -sh /mnt/k
+      - uses: actions/upload-artifact@v4
+        with: {name: '${{ matrix.name }}', path: /mnt/k, retention-days: '${{ inputs.days }}', compression-level: 0}
