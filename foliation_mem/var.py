@@ -211,5 +211,22 @@ if v.get('dump'):  # where the errors are: a sample of the points with their err
     ax = s.axis
     cen = np.array([ax.centre(z + s.origin[0]) - s.origin for z in Q[::1000, 0]]) if hasattr(ax, 'centre') else None
     np.savez_compressed(work + '/points.npz', P=Q.astype(np.float32), e=e[i].astype(np.int8), L=L[i].astype(np.int16), turn=ax.turn(Q).astype(np.float32), sheet=sheet[i].astype(np.int32), V=V[i].astype(np.float32))
+if v.get('surf'):  # written surfaces, one per turn, scored by bench/surfaces.py (the rule of SpiraFolia's results 1 and 3)
+    import subprocess, time
+    from multiprocessing import get_context
+    t0 = time.time()
+    for k in range(s.n):
+        s.surface(k)
+    del s.load
+    s.log = None
+    out = work + '/turns'
+    os.makedirs(out, exist_ok=True)
+    with get_context('fork').Pool(3, maxtasksperchild=4) as pool:
+        for rows in pool.imap_unordered(scroll._write, [(s, n, out, 20.0, 100.0, 20000.0) for n in s.turns()]):
+            if rows:
+                print('turn', rows[0]['turn'], len(rows), 'pieces', flush=True)
+    print('surfaces written in', int(time.time() - t0), 's', flush=True)
+    subprocess.run([sys.executable, SRC + '/bench/surfaces.py', 'PHerc0139', root, work, 'ours=foliation:' + out, '--json', work + '/surfaces.json'], check=True)
+    r['surface'] = json.load(open(work + '/surfaces.json'))['ours']
 print('SCORE', json.dumps(r), flush=True)
 json.dump(r, open(work + '/score.json', 'w'), indent=1)
