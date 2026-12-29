@@ -14,6 +14,7 @@ me = json.load(open(work + '/region.json'))
 s = scroll.Scroll(me['path'], me['origin'], me['shape'], io.load_umbilicus(SRC + '/bench/PHerc0139_axis_9um.json'), work,
                   me['level'], slab=me['slab'], second=me.get('second'), log=lambda *a: print(*a, flush=True))
 load = s.load
+ORA = {}
 
 def changed(kind, k):
     z = load(kind, k)
@@ -29,6 +30,35 @@ def changed(kind, k):
     if 'near' in v:
         sw[sd < v['near'][0] * m] *= np.float32(v['near'][1])
     r['cw'], r['sw'] = cw, sw
+    if 'oracle' in v:  # an upper bound, not a method: relations that the traces contradict are taken out (contacts) or set right (stacking)
+        from scipy.spatial import cKDTree
+        if 'T' not in ORA:
+            Pt, Vt, Lt = W.traces(root, s)
+            ORA['T'] = Pt, Vt, (Lt > 43).astype(int), s.axis.turn(Pt)
+        Pt, Vt, gt, tht = ORA['T']
+        m = np.nonzero((Pt[:, 0] // s.slab).astype(int) == k)[0]
+        C, turn = load('patches', k)['C'], r['turn'].astype(np.float64)
+        dd, i = cKDTree(Pt[m]).query(C, distance_upper_bound=4.0)
+        has = np.isfinite(dd)
+        i = m[np.minimum(i, len(m) - 1)]
+        xt = np.rint(Vt[i] - turn - W.wrap(tht[i] - turn)).astype(int)
+        g = gt[i]
+        a = (r['cik'] == 0) & (r['cjk'] == 0)
+        I, J = r['ci'], r['cj']
+        bad = a & has[np.where(a, I, 0)] & has[np.where(a, J, 0)] & (g[np.where(a, I, 0)] == g[np.where(a, J, 0)])
+        bad &= xt[np.where(a, J, 0)] - xt[np.where(a, I, 0)] != r['cd'].astype(int)
+        if v['oracle'] in (1, 2):
+            r['cw'] = np.where(bad, 0, cw).astype(np.float32)
+        n1 = int(bad.sum())
+        n2 = 0
+        if v['oracle'] in (2, 3):
+            a = (r['sik'] == 0) & (r['sjk'] == 0)
+            I, J = np.where(a, r['si'], 0), np.where(a, r['sj'], 0)
+            u = a & has[I] & has[J] & (g[I] == g[J])
+            t = xt[J] - xt[I] - r['sc'].astype(int)
+            r['sc'] = np.where(u, r['sc'].astype(int) + t - 1, r['sc']).astype(np.int16)
+            n2 = int((u & (t != 1)).sum())
+        print(f'oracle slab {k}: {n1} contacts against the traces, {n2} stacking relations set right', flush=True)
     if 'same' in v:  # facing patches closer than this may be one wrap (a split sheet): at least 0 apart
         r['sc'] = r['sc'].astype(np.int16) - (sd < v['same'])
     if 'two' in v:  # farther than this: a wrap is missing between them, at least 2 apart
