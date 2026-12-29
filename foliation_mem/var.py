@@ -173,6 +173,24 @@ if v.get('diag2'):  # between two consecutive traces: surfaces of the prediction
         G = np.concatenate(gaps[zn]) if gaps[zn] else np.zeros((0, 3))
         med = {f'{int(de)},{int(r_)}': [int(((G[:, 1] == de) & (G[:, 2] == r_)).sum()), float(np.median(G[(G[:, 1] == de) & (G[:, 2] == r_), 0])) if ((G[:, 1] == de) & (G[:, 2] == r_)).any() else 0] for de in (-1, 0, 1) for r_ in (0, 1, 2, 3)}
         print('DIAG2', json.dumps(dict(zone=name, table=out2[zn].tolist(), count_and_median_distance=med)), flush=True)
+if v.get('ceil'):  # what the scorer gives when every patch near a trace carries that trace's own winding: the most any numbering can reach
+    from scipy.spatial import cKDTree
+    th = s.axis.turn(P)
+    for rad in (4.0, 9.0):
+        xs = []
+        for k in range(s.n):
+            C, turn, x = s.load('patches', k)['C'], s.load('relations', k)['turn'].astype(np.float64), s.load('layers', k)['x'].astype(int)
+            m = np.nonzero(at == k)[0]
+            if len(m):
+                dd, i = cKDTree(P[m]).query(C, distance_upper_bound=rad)
+                has = np.isfinite(dd)
+                i = m[np.minimum(i, len(m) - 1)]
+                x = np.where(has, np.rint(V[i] - turn - W.wrap(th[i] - turn)).astype(int), x)
+            xs.append(x)
+        Wc, _, nearc = W.Solved(s, x=xs)(P)
+        okc = nearc & good
+        q = W.score(Wc, V, group, okc, at)
+        print('CEIL', rad, json.dumps(dict(exact=q['exact'], within_one=q['within_one'], g0=W.score(Wc, V, group, okc & (group == 0), at)['exact'], g1=W.score(Wc, V, group, okc & (group == 1), at)['exact'], by_slab=q['exact_by_slab'])), flush=True)
 if v.get('dump'):  # where the errors are: a sample of the points with their error
     e = np.rint(Wd - V).astype(int)
     for g in (0, 1):
