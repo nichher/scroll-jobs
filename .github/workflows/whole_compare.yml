@@ -4,8 +4,8 @@ name: Whole scroll compare
 on:
   workflow_dispatch:
     inputs:
-      layers: {default: '52363117096'}
-      turns: {default: '52470988308'}
+      layers: {default: '52578119233'}
+      turns: {default: '52578095648'}
 permissions:
   contents: read
   actions: read
