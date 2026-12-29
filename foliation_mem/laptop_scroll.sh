@@ -7,9 +7,12 @@ W=$HOME/scroll_$NAME; mkdir -p $W; cd $W; export ROOT=$W/fm RESUME=1 WORKERS=${W
 say() { echo "$(date -u +%m-%dT%H:%M:%SZ) $*" | tee -a $W/status.txt; [ -n "${LOGCOPY:-}" ] && cp $W/status.txt "$LOGCOPY" 2>/dev/null; }
 : > $W/setup.log
 say "start $NAME size $SIZE; $(nproc) cores, $(free -g | awk '/Mem/{print $2}') GB, $(df -BG --output=avail $HOME | tail -1 | tr -d ' ') free"
-py_ok() { [ -x $W/venv/bin/python ] && $W/venv/bin/python -m pip --version > /dev/null 2>&1; }
-if ! py_ok; then rm -rf $W/venv $W/setup_done; python3 -m venv $W/venv >> $W/setup.log 2>&1; fi
-if ! py_ok; then rm -rf $W/venv; python3 -m pip install -q --user --break-system-packages virtualenv >> $W/setup.log 2>&1; python3 -m virtualenv -q $W/venv >> $W/setup.log 2>&1; fi
+py_ok() { [ -x $W/venv/bin/python ] && $W/venv/bin/python -m pip --version > /dev/null 2>&1 && $W/venv/bin/python -c "import sys; sys.exit(sys.version_info[:2] != (3, 12))"; }
+if ! py_ok; then  # Python 3.12 (the version of the GitHub runners), fetched with uv when the system has another one
+  rm -rf $W/venv $W/boot $W/setup_done
+  if python3 -c "import sys; sys.exit(sys.version_info[:2] != (3, 12))"; then python3 -m venv $W/venv >> $W/setup.log 2>&1
+  else python3 -m venv $W/boot >> $W/setup.log 2>&1 && $W/boot/bin/python -m pip install -q uv >> $W/setup.log 2>&1 && $W/boot/bin/uv venv --python 3.12 --seed $W/venv >> $W/setup.log 2>&1; fi
+fi
 py_ok || { say "no python environment: $(tail -n 2 $W/setup.log | tr '\n' ' ' | cut -c1-300)"; exit 3; }
 . $W/venv/bin/activate; pip() { python -m pip "$@"; }
 [ -d $W/scroll-jobs/.git ] && git -C $W/scroll-jobs pull -q || git clone -q --depth 1 https://github.com/nichher/scroll-jobs $W/scroll-jobs || { say "clone failed"; exit 3; }
