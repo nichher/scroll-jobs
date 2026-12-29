@@ -6,6 +6,7 @@ on:
     inputs:
       layers: {default: '52578119233'}
       turns: {default: '52578095648'}
+      flat: {description: 'also score only the pieces with stretch95 below this (0 = off)', default: '1.5'}
 permissions:
   contents: read
   actions: read
@@ -24,7 +25,20 @@ jobs:
           mkdir other && cd other && git clone -q --depth 1 --filter=blob:none --sparse https://github.com/AndreasHad04/pherc139-unrolled vol && git -C vol sparse-checkout set turns && git -C vol log --format='%H %ad' -1 | tee $ROOT/res/voluta_commit.txt; cd $ROOT
           ls other/vol/turns | wc -l; du -sh other/vol/turns turns; cat work/region.json
           python $SRC/bench/bench.py traces data
-          python $SRC/bench/surfaces.py PHerc0139 data work ours=foliation:turns unrolled=voluta:other/vol/turns --json res/compare.json | tee res/compare.log
+          EXTRA=""
+          if [ "${{ inputs.flat }}" != "0" ]; then
+            python - <<'PY'
+          import json, os
+          thr = float("${{ inputs.flat }}"); os.makedirs('turns_flat', exist_ok=True); n = k = 0
+          for p in json.load(open('turns/turns.json'))['pieces']:
+              n += 1
+              if p['stretch95'] < thr and os.path.isdir('turns/' + p['name']):
+                  os.symlink(os.path.abspath('turns/' + p['name']), 'turns_flat/' + p['name']); k += 1
+          print('flat pieces', k, 'of', n)
+          PY
+            EXTRA="flat=foliation:turns_flat"
+          fi
+          python $SRC/bench/surfaces.py PHerc0139 data work ours=foliation:turns $EXTRA unrolled=voluta:other/vol/turns --json res/compare.json | tee res/compare.log
       - uses: actions/upload-artifact@v4
         if: always()
         with: {name: whole-compare, path: ~/fm/res, retention-days: 30}
