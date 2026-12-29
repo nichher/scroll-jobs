@@ -15,5 +15,6 @@ for i in ${GET:-}; do own "$i" && get "$i" & done; wait
 for i in ${DESTROY:-}; do own "$i" && { vastai destroy instance "$i" -y > /dev/null 2>&1 || vastai destroy instance "$i" > /dev/null 2>&1; echo "DESTROYED $i"; }; done
 n=0; m=0; for i in ${IFALLSTOPPED:-}; do own "$i" || continue; n=$((n+1)); [ "$(vastai show instance "$i" --raw 2>/dev/null | jq -r .actual_status)" = running ] && m=1; done
 [ "$n" -gt 0 ] && { [ $m = 0 ] && for i in $IFALLSTOPPED; do vastai destroy instance "$i" -y > /dev/null 2>&1 || vastai destroy instance "$i" > /dev/null 2>&1; echo "DESTROYED $i"; done || echo "OWN one is running, kept"; }
+echo "ALL INSTANCES ON THE ACCOUNT $(jq length /tmp/i.json)"
 sleep 6; echo "OWN LEFT $(vastai show instances --raw | jq '[.[] | select((.label // "") | test("^sct-"))] | length')"
 echo "CREDIT $(vastai show user --raw | jq -r '.credit // "?"' | cut -c1-6)"
