@@ -6,12 +6,16 @@ set -u; NAME=$1; export SIZE=$2 P=$3; AXURL=$4; export HAND=${5:-}
 W=$HOME/scroll_$NAME; mkdir -p $W; cd $W; export ROOT=$W/fm RESUME=1 WORKERS=${WORKERS:-4}
 say() { echo "$(date -u +%m-%dT%H:%M:%SZ) $*" | tee -a $W/status.txt; [ -n "${LOGCOPY:-}" ] && cp $W/status.txt "$LOGCOPY" 2>/dev/null; }
 say "start $NAME size $SIZE; $(nproc) cores, $(free -g | awk '/Mem/{print $2}') GB, $(df -BG --output=avail $HOME | tail -1 | tr -d ' ') free"
-if [ ! -d $W/venv ]; then python3 -m venv $W/venv 2>> $W/status.txt || { python3 -m pip install -q --user --break-system-packages virtualenv && python3 -m virtualenv -q $W/venv; } || { say "no python environment"; exit 3; }; fi
-. $W/venv/bin/activate || { say "venv failed"; exit 3; }
+py_ok() { [ -x $W/venv/bin/python ] && $W/venv/bin/python -m pip --version > /dev/null 2>&1; }
+if ! py_ok; then rm -rf $W/venv $W/setup_done; python3 -m venv $W/venv >> $W/setup.log 2>&1; fi
+if ! py_ok; then rm -rf $W/venv; python3 -m pip install -q --user --break-system-packages virtualenv >> $W/setup.log 2>&1; python3 -m virtualenv -q $W/venv >> $W/setup.log 2>&1; fi
+py_ok || { say "no python environment: $(tail -n 2 $W/setup.log | tr '\n' ' ' | cut -c1-300)"; exit 3; }
+. $W/venv/bin/activate; pip() { python -m pip "$@"; }
 [ -d $W/scroll-jobs/.git ] && git -C $W/scroll-jobs pull -q || git clone -q --depth 1 https://github.com/nichher/scroll-jobs $W/scroll-jobs || { say "clone failed"; exit 3; }
 export GITHUB_WORKSPACE=$W/scroll-jobs; H=$GITHUB_WORKSPACE/foliation_mem
-. $H/common.sh; [ -e $W/setup_done ] || { get_source >> $W/setup.log 2>&1 && touch $W/setup_done || { say "setup failed: $(tail -n 2 $W/setup.log | tr '\n' ' ')"; exit 3; }; }
+. $H/common.sh; [ -e $W/setup_done ] || get_source >> $W/setup.log 2>&1
 ours; export SRC PYTHONPATH=$ROOT/ours; cd $ROOT
+python -c "import numpy, scipy, numba, zarr, foliation" >> $W/setup.log 2>&1 && touch $W/setup_done || { rm -f $W/setup_done; say "setup failed: $(grep -a -i -E 'error|No module' $W/setup.log | tail -n 3 | tr '\n' ' ' | cut -c1-400)"; exit 3; }
 [ -s $W/axis.json ] || curl -sf -o $W/axis.json "$AXURL" || { say "no axis file"; exit 3; }
 export AXIS=$W/axis.json; N=$(( (${SIZE%%,*} + 255) / 256 ))
 stage() { # name, command...
