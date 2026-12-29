@@ -11,7 +11,7 @@ py_ok() { [ -x $W/venv/bin/python ] && $W/venv/bin/python -m pip --version > /de
 if ! py_ok; then  # Python 3.12 (the version of the GitHub runners), fetched with uv when the system has another one
   rm -rf $W/venv $W/boot $W/setup_done
   if python3 -c "import sys; sys.exit(sys.version_info[:2] != (3, 12))"; then python3 -m venv $W/venv >> $W/setup.log 2>&1
-  else python3 -m venv $W/boot >> $W/setup.log 2>&1 && $W/boot/bin/python -m pip install -q uv >> $W/setup.log 2>&1 && $W/boot/bin/uv venv --python 3.12 --seed $W/venv >> $W/setup.log 2>&1; fi
+  else python3 -m pip install -q --user --break-system-packages uv >> $W/setup.log 2>&1; python3 -m uv venv --python 3.12 --seed $W/venv >> $W/setup.log 2>&1; fi
 fi
 py_ok || { say "no python environment: $(tail -n 2 $W/setup.log | tr '\n' ' ' | cut -c1-300)"; exit 3; }
 . $W/venv/bin/activate; pip() { python -m pip "$@"; }
