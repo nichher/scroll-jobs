@@ -6,10 +6,11 @@ on:
       layers: {default: ''}
       surfs: {default: ''}
       old: {default: ''}
+      write: {default: '20,100,20000'}   # grid spacing, largest hole closed, smallest piece kept
 permissions:
   contents: read
   actions: read
-env: {GH_TOKEN: '${{ github.token }}'}
+env: {GH_TOKEN: '${{ github.token }}', WRITE: '${{ inputs.write }}'}
 jobs:
   turns:
     runs-on: ubuntu-24.04

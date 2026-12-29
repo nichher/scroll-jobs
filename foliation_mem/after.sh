@@ -12,12 +12,12 @@ if [ $stage = D ]; then
     if [ $try -lt 3 ]; then go foliation_mem_d.yml -f try=$((try+1)) -f old=$run; else note "three tries, stopped"; fi
   else
     miss=""; for a in 0 6 12 18 24 30 36 42 48 54 60 66 72 78; do ok=; for r in $S; do has $r fm-D-surf-$a && ok=1; done; [ $ok ] || miss="$miss,$a"; done
-    if [ -n "$miss" ] && [ $try -lt 3 ]; then note "surface parts missing: $miss"; go foliation_mem_d.yml -f try=$((try+1)) -f layers=$L -f surfs="$S" -f firsts="[${miss#,}]"
-    else note "layers $L, surfaces from $S, still missing: ${miss:-none}"; go foliation_mem_e.yml -f try=1 -f layers=$L -f surfs="$S"; fi
+    if [ -n "$miss" ] && [ $try -lt 3 ]; then note "surface parts missing: $miss"; go foliation_mem_d.yml -f try=$((try+1)) -f layers=$L -f surfs="$S" -f firsts="[${miss#,}]" -f snapfrom="${SNAPFROM:-}" -f write="${WRITE:-20,100,20000}"
+    else note "layers $L, surfaces from $S, still missing: ${miss:-none}"; go foliation_mem_e.yml -f try=1 -f layers=$L -f surfs="$S" -f write="${WRITE:-20,100,20000}"; fi
   fi
 elif [ $stage = E ]; then
   if has $run fm-E-done; then note "turns written"
-  elif [ $try -lt 5 ]; then o=$OLD; has $run fm-E-turns && o=$run; go foliation_mem_e.yml -f try=$((try+1)) -f layers=$LAYERS -f surfs="$SURFS" -f old=$o
+  elif [ $try -lt 5 ]; then o=$OLD; has $run fm-E-turns && o=$run; go foliation_mem_e.yml -f try=$((try+1)) -f layers=$LAYERS -f surfs="$SURFS" -f old=$o -f write="${WRITE:-20,100,20000}"
   else note "five tries, stopped"; fi
 fi
 for q in 1 2 3 4 5; do  # several runs may push at the same time
