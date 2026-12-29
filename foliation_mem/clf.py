@@ -72,7 +72,7 @@ class Clf:
         sdeg = np.zeros(n, np.float32)
         for end in ends['s']:
             np.add.at(sdeg, end[end >= 0], 1)
-        out = []
+        out, s.xyz = [], {}
         for e in ('c', 's'):
             I, J = ends[e]
             d = r[e + 'd' if e == 'c' else 'sc'].astype(np.int16)
@@ -109,6 +109,7 @@ class Clf:
             known = ok & has[I] & has[J] & (g[I] == g[J])
             y = np.where(known, (xt[J] - xt[I] != want).astype(np.int8), -1)
             out.append((X, y, np.where(known, g[I], -1)))
+            s.xyz[e] = C, N, I, J, ok
         return out
 
     def train(s):
