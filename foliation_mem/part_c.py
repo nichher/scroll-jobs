@@ -5,10 +5,15 @@ import probe
 from foliation import io
 from foliation.scroll import Scroll
 
-BOX = (0, 0, 0), (20974, 6621, 6621)
+# The scroll: PHerc0139 unless the environment says otherwise.
+#   P     surface prediction (set in common.sh)       SIZE  "z,y,x" voxels of that volume
+#   AXIS  file with the scroll's axis (umbilicus)     HAND  1 or -1; empty = found from the inner wraps
+BOX = (0, 0, 0), tuple(map(int, os.environ.get('SIZE', '20974,6621,6621').split(',')))
+AXIS = os.environ.get('AXIS') or os.environ['SRC'] + '/bench/PHerc0139_axis_9um.json'
+HAND = int(os.environ['HAND']) if os.environ.get('HAND') else (None if os.environ.get('SIZE') else -1)
 
 def whole(work, **k):
-    return Scroll(os.environ['P'], *BOX, io.load_umbilicus(os.environ['SRC'] + '/bench/PHerc0139_axis_9um.json'), work, hand=-1, workers=4, tidy=True, **k)
+    return Scroll(os.environ['P'], *BOX, io.load_umbilicus(AXIS), work, hand=HAND, workers=int(os.environ.get('WORKERS', 4)), tidy=True, **k)
 
 if __name__ == '__main__':
     a, b = int(sys.argv[2]), int(sys.argv[3])
@@ -18,6 +23,8 @@ if __name__ == '__main__':
     s.missing = lambda kind: [k for k in miss(kind) if a - 1 <= k <= b + 1]
     s.extract()
     for k in range(a, b + 1):
+        if os.environ.get('RESUME') and os.path.exists(s.file(f'relations{k:03d}.npz')):
+            continue
         t = time.time()
         s.save(f'relations{k:03d}.npz', **s.relate(k))
         s.log(f'{k}: relations in {time.time() - t:.0f} s, peak {probe.status()[1]:.0f} MB')
