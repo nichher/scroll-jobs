@@ -1,0 +1,14 @@
+name: Prize scroll triage
+# What the open-data bucket holds for each Grand Prize scroll (listing only).
+on: {workflow_dispatch: {}}
+permissions: {contents: read}
+jobs:
+  list:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: mkdir res && python3 triage/triage.py res/triage.json 2>&1 | tee res/triage.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: triage, path: res, retention-days: 30}
