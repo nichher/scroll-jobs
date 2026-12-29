@@ -1,0 +1,30 @@
+name: Whole scroll compare
+# Our whole-scroll turns of PHerc0139 and the published turns of pherc139-unrolled, scored by SpiraFolia's bench/surfaces.py
+# over the whole height that has traces (same rule, same reference points).
+on:
+  workflow_dispatch:
+    inputs:
+      layers: {default: '52363117096'}
+      turns: {default: '52470988308'}
+permissions:
+  contents: read
+  actions: read
+env: {GH_TOKEN: '${{ github.token }}'}
+jobs:
+  score:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 1}
+      - run: |
+          . foliation_mem/common.sh; get_source; ours; export P SRC PYTHONPATH=$ROOT/ours; cd $ROOT; mkdir -p res
+          gh run download ${{ inputs.layers }} -R nichher/scroll-jobs -n fm-D-layers -D in; zstd -dc in/layers.tar.zst | tar x; rm -r in
+          gh run download ${{ inputs.turns }} -R nichher/scroll-jobs -n fm-E-turns -D in; tar xf in/turns.tar; rm -r in
+          mkdir other && cd other && git clone -q --depth 1 --filter=blob:none --sparse https://github.com/AndreasHad04/pherc139-unrolled vol && git -C vol sparse-checkout set turns && git -C vol log --format='%H %ad' -1 | tee $ROOT/res/voluta_commit.txt; cd $ROOT
+          ls other/vol/turns | wc -l; du -sh other/vol/turns turns; cat work/region.json
+          python $SRC/bench/bench.py traces data
+          python $SRC/bench/surfaces.py PHerc0139 data work ours=foliation:turns unrolled=voluta:other/vol/turns --json res/compare.json | tee res/compare.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: whole-compare, path: ~/fm/res, retention-days: 30}
