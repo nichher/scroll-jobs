@@ -13,9 +13,10 @@ py_ok || { say "no python environment: $(tail -n 2 $W/setup.log | tr '\n' ' ' | 
 . $W/venv/bin/activate; pip() { python -m pip "$@"; }
 [ -d $W/scroll-jobs/.git ] && git -C $W/scroll-jobs pull -q || git clone -q --depth 1 https://github.com/nichher/scroll-jobs $W/scroll-jobs || { say "clone failed"; exit 3; }
 export GITHUB_WORKSPACE=$W/scroll-jobs; H=$GITHUB_WORKSPACE/foliation_mem
-. $H/common.sh; [ -e $W/setup_done ] || get_source >> $W/setup.log 2>&1
+export PIP_PREFER_BINARY=1
+. $H/common.sh; [ -e $W/setup_done ] || { python -m pip install -q --only-binary=:all: "numcodecs>=0.12,<0.16" >> $W/setup.log 2>&1; get_source >> $W/setup.log 2>&1; }
 ours; export SRC PYTHONPATH=$ROOT/ours; cd $ROOT
-python -c "import numpy, scipy, numba, zarr, foliation" >> $W/setup.log 2>&1 && touch $W/setup_done || { rm -f $W/setup_done; say "setup failed: $(grep -a -i -E 'error|No module' $W/setup.log | tail -n 3 | tr '\n' ' ' | cut -c1-400)"; exit 3; }
+python -c "import numpy, scipy, numba, zarr, foliation" >> $W/setup.log 2>&1 && touch $W/setup_done || { rm -f $W/setup_done; say "setup failed: $(grep -a -i -E 'error|No module|No matching' $W/setup.log | tail -n 4 | tr '\n' ' ' | cut -c1-400)"; exit 3; }
 [ -s $W/axis.json ] || curl -sf -o $W/axis.json "$AXURL" || { say "no axis file"; exit 3; }
 export AXIS=$W/axis.json; N=$(( (${SIZE%%,*} + 255) / 256 ))
 stage() { # name, command...
