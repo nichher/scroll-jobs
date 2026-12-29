@@ -4,7 +4,7 @@ on:
     inputs:
       variants: {required: true}   # JSON list of JSON strings
       script: {default: 'var.py'}
-      base: {default: '52143102357'}   # run with the patches and relations
+      base: {default: '52541186260'}   # run with the patches and relations
 permissions:
   contents: read
   actions: read
