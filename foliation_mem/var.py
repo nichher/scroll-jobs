@@ -74,6 +74,8 @@ def changed(kind, k):
         i = m[np.minimum(i, len(m) - 1)]
         xt = np.rint(Vt[i] - turn - W.wrap(tht[i] - turn)).astype(int)
         g = gt[i]
+        if 'og' in v:  # only the traces of one group are known: the other group is the test
+            has &= g == v['og']
         a = (r['cik'] == 0) & (r['cjk'] == 0)
         I, J = r['ci'], r['cj']
         bad = a & has[np.where(a, I, 0)] & has[np.where(a, J, 0)] & (g[np.where(a, I, 0)] == g[np.where(a, J, 0)])
@@ -238,12 +240,23 @@ if v.get('surf'):  # written surfaces, one per turn, scored by bench/surfaces.py
     t0 = time.time()
     for k in range(s.n):
         s.surface(k)
+    import more, traceback
+    if v.get('snap'):
+        for k in range(s.n):
+            print('snap slab', k, 'moved, of, mean distance', more.snap(s, k, *(v['snap'] if isinstance(v['snap'], list) else ())), flush=True)
+    if v.get('cov'):
+        try:
+            r['stages'] = more.stages(s, P[good], V[good], group[good])
+            print('STAGES', json.dumps(r['stages']), flush=True)
+        except Exception:
+            traceback.print_exc()
+    step, fill, area = v['surf'] if isinstance(v['surf'], list) else (20.0, 100.0, 20000.0)
     del s.load
     s.log = None
     out = work + '/turns'
     os.makedirs(out, exist_ok=True)
     with get_context('fork').Pool(3, maxtasksperchild=4) as pool:
-        for rows in pool.imap_unordered(scroll._write, [(s, n, out, 20.0, 100.0, 20000.0) for n in s.turns()]):
+        for rows in pool.imap_unordered(scroll._write, [(s, n, out, float(step), float(fill), float(area)) for n in s.turns()]):
             if rows:
                 print('turn', rows[0]['turn'], len(rows), 'pieces', flush=True)
     print('surfaces written in', int(time.time() - t0), 's', flush=True)
