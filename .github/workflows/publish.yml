@@ -1,0 +1,50 @@
+name: Publish turns
+# The written turns of a run as tar files under 100 MB in a branch, so that they can be downloaded without a login,
+# with the list of files and the cross-section of one plane.
+on:
+  workflow_dispatch:
+    inputs:
+      run: {description: 'run with the artifact fm-E-turns', default: '52578095648'}
+      label: {description: 'what this writing is', default: 'First writing: grid of 20 voxels, settings of SpiraFolia 0.5.0'}
+      z: {description: 'plane of the scan for the cross-section', default: '10643'}
+      branch: {description: 'branch that is replaced', default: 'pherc0139-turns'}
+permissions: {contents: write, actions: read}
+env: {GH_TOKEN: '${{ github.token }}'}
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 1}
+      - env: {RUN: '${{ inputs.run }}', LABEL: '${{ inputs.label }}', Z: '${{ inputs.z }}', BR: '${{ inputs.branch }}'}
+        run: |
+          set -eo pipefail
+          case "$BR" in *-turns) ;; *) echo 'the branch name must end in -turns'; exit 1;; esac
+          . foliation_mem/common.sh; get_source; ours; export P SRC PYTHONPATH=$ROOT/ours; H=$GITHUB_WORKSPACE/foliation_mem; cd $ROOT
+          gh run download "$RUN" -R nichher/scroll-jobs -n fm-E-turns -D in; tar xf in/turns.tar; rm -r in; ls turns | wc -l; du -sh turns
+          python $H/pack.py turns out 90 | tee pack.json
+          python $H/plane.py turns "$Z" "out/plane_z$Z.npz" | tee plane.json || echo "no cross-section"
+          python - <<'PY'
+          import json, os
+          e = os.environ
+          p = json.load(open('pack.json'))
+          open('out/README.md', 'w').write(f"""# Turns of PHerc0139, the whole scroll
+
+          {e['LABEL']}. Written by run {e['RUN']} of [nichher/scroll-jobs](https://github.com/nichher/scroll-jobs). Method, scores and limits are on its [main page](https://github.com/nichher/scroll-jobs/blob/main/foliation_mem/README.md).
+
+          - `turns_wAAA-wBBB.tar` ({p['files']} files, {p['bytes'] / 1e6:.0f} MB in all): {p['pieces']} tifxyz folders `wNNN_K` with `x.tif`, `y.tif`, `z.tif` and `meta.json`. NNN is the turn number and K is 0 for the largest piece of that turn. Coordinates are voxels of scan 20250728140407 (9.362 um). Every tar file can be used alone. Sizes and SHA-256 are in [INDEX.md](INDEX.md).
+          - `turns.json`: every piece with its turn number, its height, its area and the share of its area that bridges holes.
+          - `plane_z{e['Z']}.npz`: where the turns cross plane {e['Z']} of the scan, and the scan there.
+
+          One file without git: `https://github.com/nichher/scroll-jobs/raw/{e['BR']}/<file>`
+
+          The numbers count turns from an arbitrary start. Pieces other than the largest of a turn are right less often (`unverified` in `turns.json`). A few small stray pieces carry numbers far from those of their neighbours.
+
+          Derived from the Vesuvius Challenge open data (scan and surface prediction of PHerc0139); the terms of that data apply to these files. Code: MIT.
+          """)
+          PY
+          cat out/INDEX.md | cut -c1-120; ls -la out
+          cd out; git init -q -b "$BR"; git add -A
+          git -c user.name=foliation-job -c user.email=job@localhost commit -qm "Turns of PHerc0139, run $RUN"
+          git push -q -f "https://x-access-token:$GH_TOKEN@github.com/nichher/scroll-jobs" "HEAD:$BR"

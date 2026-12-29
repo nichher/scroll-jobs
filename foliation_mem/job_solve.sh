@@ -2,8 +2,8 @@
 set -eo pipefail
 . foliation_mem/common.sh; get_source; ours; export P SRC; H=$GITHUB_WORKSPACE/foliation_mem
 cd $ROOT; mkdir -p res; for f in in/*.zst; do zstd -dc $f | tar x; rm $f; done
-gh run download 52143102357 -R nichher/scroll-jobs -n fm-A-rel -D rel; zstd -dc rel/rel.tar.zst | tar x; rm -r rel work/layers*.npz
-gh run download 52143102357 -R nichher/scroll-jobs -n fm-A-res -D base
+gh run download 52541186260 -R nichher/scroll-jobs -n fm-A-rel -D rel; zstd -dc rel/rel.tar.zst | tar x; rm -r rel work/layers*.npz
+gh run download 52541186260 -R nichher/scroll-jobs -n fm-A-res -D base
 export PYTHONPATH=$ROOT/ours; python $H/test_lean.py; python $H/test_warm.py $ROOT/ours/foliation
 export PROBE=$ROOT/res/probe_solve.jsonl
 cat > run_solve.py <<'PY'
