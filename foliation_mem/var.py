@@ -38,7 +38,7 @@ def changed(kind, k):
         Pt, Vt, gt, tht = ORA['T']
         m = np.nonzero((Pt[:, 0] // s.slab).astype(int) == k)[0]
         C, turn = load('patches', k)['C'], r['turn'].astype(np.float64)
-        dd, i = cKDTree(Pt[m]).query(C, distance_upper_bound=4.0)
+        dd, i = cKDTree(Pt[m]).query(C, distance_upper_bound=v.get('orad', 4.0))
         has = np.isfinite(dd)
         i = m[np.minimum(i, len(m) - 1)]
         xt = np.rint(Vt[i] - turn - W.wrap(tht[i] - turn)).astype(int)
