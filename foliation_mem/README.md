@@ -55,6 +55,12 @@ Wrap numbers of the patches themselves (`bench/winding.py`), whole traced height
 
 **What was written.** 1,611 pieces, 12,500 cm² in all, of which 10,100 cm² lie on predicted sheet and the rest bridges holes. They carry 161 turn numbers. 121 numbers in a row (45 to 165) hold 99.4% of the area, each with more than 17 cm². pherc139-unrolled counts 118 turns. By SpiraFolia's own measure of the flattening (`stretch95` in `turns.json`), 370 pieces with 90.7% of the area lie flat: 95% of their area is stretched by less than 1.5. 903 pieces with 2.6% of the area fold over or collapse when flattened, among them the largest piece of all, `w055_0` (165 cm²).
 
+![Plane 10,643 of the scan with the written turns](docs/plane10643.png)
+
+*Plane 10,643 of the scan, at mid-height (the plane that pherc139-unrolled shows on its page), with the turns as first written. **a**, every piece of line where a written surface crosses the plane, coloured by its turn number. Magenta: pieces that do not lie flat when unrolled, 13% of the line in this plane: bridges across the scroll, pieces along the edge of the masked scan, and stretches of the outermost turns. The thin grey line left of the core is where one turn ends and the next begins. **b**, the framed 3.9 mm at the full resolution of the scan. 127 turn numbers cross this plane, with 8.6 m of line. Drawn by `figure_plane.py` from `plane_z10643.npz` in the branch of the turns.*
+
+**A check without traces.** In that plane, along 720 rays from the axis, the turn number rises from one written sheet to the next at 99.7% of 62,820 steps: by one at 86.4%, by two at 11.2% (a sheet without a written surface lies between, or a number is skipped) and by more at 2.1%. It repeats at 0.3% and falls at 0.1%. This checks the order of the numbers on the pieces that lie flat, not that the numbers are right.
+
 ## What was changed
 
 Same output, less memory (files in `own/foliation/`, laid over the pinned source):
@@ -89,7 +95,7 @@ python $H/stage_c.py work snap 0 5                       # optional: move the su
 WRITE=8,250,0 python $H/stage_c.py work turns turns 9    # tifxyz turns; 9 = memory budget in GB
 ```
 
-A region that fits one machine runs with one command, as SpiraFolia's own `foliation-scroll` does; `job_b.sh` does that for the test region and compares every file with the original. `common.sh` fixes one instruction set for numpy and numba, so that results are the same on every x86-64 machine, and reads the scan over HTTP with `net.py`. The turns stage holds 64 GB of files.
+A region that fits one machine runs with one command, as SpiraFolia's own `foliation-scroll` does; `job_b.sh` does that for the test region and compares every file with the original. `plane.py` cuts the written turns with one plane of the scan and `figure_plane.py` draws the picture above. `common.sh` fixes one instruction set for numpy and numba, so that results are the same on every x86-64 machine, and reads the scan over HTTP with `net.py`. The turns stage holds 64 GB of files.
 
 ## Output
 
