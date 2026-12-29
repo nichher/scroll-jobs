@@ -36,9 +36,15 @@ def changed(kind, k):
             Pt, Vt, Lt = W.traces(root, s)
             ORA['C'] = Clf(s, load, (Pt, Vt, Lt), W.wrap, v['clf'])
             ORA['F'] = {}
-        if k not in ORA['F']:
-            ORA['F'][k] = ORA['C'].apply(k, r)
-        cw, sw = cw * ORA['F'][k][0], sw * ORA['F'][k][1]
+        if v['clf'].get('ct'):
+            if k not in ORA['F']:
+                ORA['F'][k] = ORA['C'].apply_ct(k, r)
+            sw = sw * ORA['F'][k][1]
+            r['sc'] = (r['sc'].astype(np.int16) + ORA['F'][k][2]).astype(np.int16)
+        else:
+            if k not in ORA['F']:
+                ORA['F'][k] = ORA['C'].apply(k, r)
+            cw, sw = cw * ORA['F'][k][0], sw * ORA['F'][k][1]
     r['cw'], r['sw'] = cw, sw
     if 'oracle' in v:  # an upper bound, not a method: relations that the traces contradict are taken out (contacts) or set right (stacking)
         from scipy.spatial import cKDTree

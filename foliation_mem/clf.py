@@ -109,8 +109,64 @@ class Clf:
             known = ok & has[I] & has[J] & (g[I] == g[J])
             y = np.where(known, (xt[J] - xt[I] != want).astype(np.int8), -1)
             out.append((X, y, np.where(known, g[I], -1)))
-            s.xyz[e] = C, N, I, J, ok
+            s.xyz[e] = C, N, I, J, ok, xt[J] - xt[I] - want
         return out
+
+    def train_ct(s):
+        """Stacking only: how far the traces put the step from what is stored (-1 less, right, +1 more), from geometry and raw CT."""
+        from sklearn.ensemble import HistGradientBoostingClassifier
+        rng = np.random.default_rng(0)
+        data = {0: [], 1: []}
+        for k in range(s.s.n):
+            r = s.load('relations', k)
+            X, y, g = s.rows(k, r)[1]
+            C, N, I, J, ok, t = s.xyz['s']
+            for gr in (0, 1):
+                m = np.nonzero(g == gr)[0]
+                if len(m) > 6000:
+                    m = np.sort(rng.choice(m, 6000, replace=False))
+                if len(m):
+                    F = s.ct_rows(C, N, I[m], J[m])
+                    data[gr].append((np.c_[X[m], F], np.clip(t[m], -1, 1) + 1))
+        X, y = (np.concatenate([u[i] for u in data[s.cfg['g']]]) for i in (0, 1))
+        Xt, yt = (np.concatenate([u[i] for u in data[1 - s.cfg['g']]]) for i in (0, 1))
+        s.model = HistGradientBoostingClassifier(max_iter=250, learning_rate=0.05, max_leaf_nodes=31, min_samples_leaf=100, random_state=0).fit(X, y)
+        p = s.model.predict_proba(Xt)
+        best, conf = p.argmax(1), p.max(1)
+        for c in (0.5, 0.7, 0.85):
+            m = (best != 1) & (conf > c)
+            print('CLF ct fix above', c, 'changed', int(m.sum()), 'of', len(yt), 'to the right step', round(float((best[m] == yt[m]).mean()), 3) if m.any() else 0,
+                  'were wrong', round(float((yt[m] != 1).mean()), 3) if m.any() else 0, 'classes', np.bincount(yt, minlength=3).tolist(), flush=True)
+
+    def ct_rows(s, C, N, I, J):
+        from ct import CT
+        if not hasattr(s, 'ct'):
+            s.ct = CT(s.s.origin)
+        return s.ct.features(C[I], C[J], N[I])
+
+    def apply_ct(s, k, r):
+        """Factors for contacts (all 1) and stacking weights, and the change of the stacking step (cfg fix: confidence needed)."""
+        if s.model is None:
+            s.train_ct()
+        X = s.rows(k, r)[1][0]
+        C, N, I, J = s.xyz['s'][:4]
+        n = len(X)
+        f, step = np.ones(n, np.float32), np.zeros(n, np.int16)
+        ok = s.xyz['s'][4]
+        for a in range(0, n, 500000):
+            b = min(a + 500000, n)
+            p = s.model.predict_proba(np.c_[X[a:b], s.ct_rows(C, N, I[a:b], J[a:b])])
+            right = p[:, list(s.model.classes_).index(1)]
+            if 'fix' in s.cfg:
+                best = s.model.classes_[p.argmax(1)]
+                m = (best != 1) & (p.max(1) > s.cfg['fix']) & ok[a:b]
+                step[a:b][m] = best[m] - 1
+            elif 'pow' in s.cfg:
+                f[a:b] = np.where(ok[a:b], right ** s.cfg['pow'], 1)
+            else:
+                f[a:b] = np.where(ok[a:b], (1 - right) <= s.cfg.get('thr', 0.5), 1)
+        print(f'clf slab {k}: mean stacking factor {f.mean() if n else 1:.4f}, steps changed {int((step != 0).sum())} of {n}', flush=True)
+        return None, f, step
 
     def train(s):
         from sklearn.ensemble import HistGradientBoostingClassifier
