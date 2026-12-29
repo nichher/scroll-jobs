@@ -10,7 +10,7 @@ on:
 permissions:
   contents: read
   actions: read
-env: {PARTS: '52158826797', SEAMS: '52357218694', GH_TOKEN: '${{ github.token }}'}   # SEAMS: relations made again where the parts numbered patches differently
+env: {PARTS: '52541211192', SEAMS: '52357218694', GH_TOKEN: '${{ github.token }}'}   # SEAMS: relations made again where the parts numbered patches differently
 jobs:
   solve:
     if: inputs.layers == ''

@@ -4,7 +4,7 @@ on:
 permissions:
   contents: read
   actions: read
-env: {GH_TOKEN: '${{ github.token }}', PARTS: '52158826797'}
+env: {GH_TOKEN: '${{ github.token }}', PARTS: '52541211192'}
 jobs:
   seam:
     runs-on: ubuntu-24.04

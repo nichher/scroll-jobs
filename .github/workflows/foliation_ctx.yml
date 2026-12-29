@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
   actions: read
-env: {PARTS: '52158826797', SEAMS: '52357218694', GH_TOKEN: '${{ github.token }}'}
+env: {PARTS: '52541211192', SEAMS: '52357218694', GH_TOKEN: '${{ github.token }}'}
 jobs:
   v:
     runs-on: ubuntu-24.04

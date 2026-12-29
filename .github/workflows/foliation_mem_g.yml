@@ -36,7 +36,7 @@ jobs:
         with: {fetch-depth: 1}
       - run: |
           . foliation_mem/common.sh; get_source; cd $ROOT; H=$GITHUB_WORKSPACE/foliation_mem; mkdir -p axis
-          for a in 12 30 54; do gh run download 52158826797 -R nichher/scroll-jobs -n fm-C-part-$a -D in; zstd -dc in/c$a.tar.zst | tar x --wildcards 'work/patches*'; rm -r in; done
+          for a in 12 30 54; do gh run download 52541211192 -R nichher/scroll-jobs -n fm-C-part-$a -D in; zstd -dc in/c$a.tar.zst | tar x --wildcards 'work/patches*'; rm -r in; done
           python $H/axis.py axis/axis0139.json 256 work/patches*.npz > axis/axis0139.log
           python - <<'PY' | tee axis/check0139.txt
           import json, os, numpy as np
