@@ -30,6 +30,21 @@ def changed(kind, k):
         sw[sd > v['gap'][0] * m] *= np.float32(v['gap'][1])
     if 'near' in v:
         sw[sd < v['near'][0] * m] *= np.float32(v['near'][1])
+    if 'pitch' in v:  # gap over the local median gap: above g weight x f, below h weight x f2, above two one step more
+        if ('R', k) not in ORA:
+            from more import pitch
+            C = load('patches', k)['C'].astype(np.float64)
+            i, j = r['si'].astype(np.int64), r['sj'].astype(np.int64)
+            mid = C[np.where(r['sik'] == 0, i, np.where(r['sjk'] == 0, j, 0))]
+            ORA['R', k] = (sd / pitch(mid, sd)).astype(np.float32)
+        q, c = ORA['R', k], v['pitch']
+        if 'g' in c:
+            sw[q > c['g']] *= np.float32(c['f'])
+        if 'h' in c:
+            sw[q < c['h']] *= np.float32(c['f2'])
+        if 'two' in c:
+            r['sc'] = (r['sc'].astype(np.int16) + (q > c['two'])).astype(np.int16)
+        print(f'pitch slab {k}: ratio quantiles', np.round(np.quantile(q, [.05, .25, .5, .75, .95]), 2).tolist() if len(q) else [], flush=True)
     if 'clf' in v:
         if 'C' not in ORA:
             from clf import Clf

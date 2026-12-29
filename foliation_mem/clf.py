@@ -68,6 +68,7 @@ class Clf:
             A[d] = sparse.csr_matrix((np.ones(a.sum() + b.sum(), np.float32), (np.r_[I[a], J[b]], np.r_[J[a], I[b]])), (n, n))
             A[d].data[:] = 1
         B = A[-1] + A[0] + A[1]
+        s.A, s.size = A, n
         deg = np.asarray(B.sum(1)).ravel().astype(np.float32)
         sdeg = np.zeros(n, np.float32)
         for end in ends['s']:
