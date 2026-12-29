@@ -16,3 +16,4 @@
 2026-12-29T03:25:37Z E run 52435759925 try 3: turns written
 2026-12-29T04:21:03Z E run 52399919307 try 2: starts foliation_mem_e.yml -f try=3 -f layers=52271810354 -f surfs=52271810354 52327735761 -f old=52399919307
 2026-12-29T06:41:46Z E run 52447996533 try 3: turns written
+2026-12-29T07:14:05Z E run 52427647900 try 1: starts foliation_mem_e.yml -f try=2 -f layers=52363117096 -f surfs= 52363117096 -f old=52427647900
