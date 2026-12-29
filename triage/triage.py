@@ -51,6 +51,12 @@ for s in SCROLLS:
                       ('fibers', 'representations/predictions/fibers/'), ('ink', 'representations/predictions/ink/'), ('paths', 'paths/'), ('traces', 'traces/')):
         d, f = ls(f'{s}/{pre}')
         r[name] = dict(dirs=d[:60], n_dirs=len(d), files=[x for x, _ in f][:30])
+    for name in ('photos', 'transforms', 'projections'):
+        d, f = ls(f'{s}/{name}/')
+        r[name] = dict(dirs=d[:40], n_dirs=len(d), files=[(x, n) for x, n in f][:40], n_files=len(f))
+        for sub in d[:6]:
+            dd, ff = ls(f'{s}/{name}/{sub}/')
+            r[name][sub] = dict(dirs=dd[:20], files=[(x, n) for x, n in ff][:25], n_files=len(ff))
     seg = ls(f'{s}/segments/', cap=5000)[0]
     r['segments'] = dict(n=len(seg), first=seg[:5], last=seg[-5:])
     r['axis'] = []
