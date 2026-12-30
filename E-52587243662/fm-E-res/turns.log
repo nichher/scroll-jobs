@@ -1,0 +1,71 @@
+[    0.0s] writing with step 20.0, fill 250.0, smallest piece 0.0
+[  321.2s] turn 56: 98 pieces, 304.1 million square voxels
+[  443.2s] turn 57: 27 pieces, 81.8 million square voxels
+[  682.7s] turn 79: 6 pieces, 137.6 million square voxels
+[  966.3s] turn 82: 1 pieces, 146.2 million square voxels
+[ 1229.5s] turn 81: 7 pieces, 144.2 million square voxels
+[ 1452.3s] turn 78: 2 pieces, 133.6 million square voxels
+[ 1688.7s] turn 74: 5 pieces, 129.1 million square voxels
+[ 1928.1s] turn 75: 4 pieces, 130.9 million square voxels
+[ 2141.8s] turn 73: 5 pieces, 125.8 million square voxels
+[ 2264.6s] turn 58: 10 pieces, 80.6 million square voxels
+[ 2522.9s] turn 80: 8 pieces, 141.4 million square voxels
+[ 2808.4s] turn 83: 7 pieces, 151.1 million square voxels
+[ 3039.8s] turn 77: 5 pieces, 133.8 million square voxels
+[ 3284.6s] turn 76: 4 pieces, 133.5 million square voxels
+[ 3495.9s] turn 72: 7 pieces, 124.1 million square voxels
+[ 3789.7s] turn 84: 5 pieces, 154.0 million square voxels
+[ 3995.1s] turn 71: 3 pieces, 119.9 million square voxels
+[ 4195.2s] turn 70: 4 pieces, 117.6 million square voxels
+[ 4492.8s] turn 85: 9 pieces, 155.1 million square voxels
+[ 4685.4s] turn 69: 3 pieces, 115.1 million square voxels
+[ 4814.8s] turn 59: 13 pieces, 84.9 million square voxels
+[ 5017.7s] turn 68: 6 pieces, 112.4 million square voxels
+[ 5333.9s] turn 86: 8 pieces, 157.2 million square voxels
+[ 5527.3s] turn 67: 5 pieces, 109.9 million square voxels
+[ 5706.5s] turn 66: 2 pieces, 105.8 million square voxels
+[ 5846.7s] turn 60: 9 pieces, 87.8 million square voxels
+[ 6183.1s] turn 87: 8 pieces, 160.1 million square voxels
+[ 6350.6s] turn 65: 4 pieces, 101.7 million square voxels
+[ 6686.2s] turn 88: 6 pieces, 161.4 million square voxels
+[ 6820.2s] turn 61: 8 pieces, 88.0 million square voxels
+[ 6983.2s] turn 64: 2 pieces, 97.8 million square voxels
+[ 7125.2s] turn 62: 3 pieces, 92.3 million square voxels
+[ 7280.5s] turn 63: 2 pieces, 94.9 million square voxels
+[ 7623.9s] turn 89: 11 pieces, 163.4 million square voxels
+[ 7950.6s] turn 90: 12 pieces, 164.9 million square voxels
+[ 8284.7s] turn 91: 4 pieces, 167.9 million square voxels
+[ 8629.3s] turn 92: 5 pieces, 169.6 million square voxels
+[ 8979.7s] turn 93: 6 pieces, 171.0 million square voxels
+[ 9328.4s] turn 94: 7 pieces, 173.9 million square voxels
+[ 9692.8s] turn 95: 7 pieces, 176.9 million square voxels
+[10059.6s] turn 96: 4 pieces, 178.9 million square voxels
+[10412.9s] turn 97: 6 pieces, 179.6 million square voxels
+[10791.0s] turn 98: 9 pieces, 181.4 million square voxels
+[11140.6s] turn 99: 13 pieces, 179.5 million square voxels
+[11534.1s] turn 55: 451 pieces, 351.5 million square voxels
+[11878.7s] turn 100: 14 pieces, 181.7 million square voxels
+[12230.2s] turn 101: 11 pieces, 179.9 million square voxels
+[12631.9s] turn 102: 9 pieces, 188.0 million square voxels
+[12994.2s] turn 103: 9 pieces, 187.8 million square voxels
+[13334.6s] turn 104: 11 pieces, 186.6 million square voxels
+[13684.4s] turn 105: 8 pieces, 188.4 million square voxels
+[14011.1s] turn 106: 7 pieces, 188.6 million square voxels
+[14334.2s] turn 107: 15 pieces, 190.0 million square voxels
+[14698.0s] turn 108: 17 pieces, 192.8 million square voxels
+[15079.8s] turn 109: 24 pieces, 188.1 million square voxels
+[15394.2s] turn 110: 20 pieces, 184.9 million square voxels
+[15724.2s] turn 111: 13 pieces, 186.1 million square voxels
+[16045.0s] turn 112: 11 pieces, 186.6 million square voxels
+[16359.1s] turn 113: 17 pieces, 184.5 million square voxels
+[16670.3s] turn 114: 19 pieces, 185.2 million square voxels
+[16975.8s] turn 115: 16 pieces, 185.9 million square voxels
+[17243.8s] turn 116: 17 pieces, 177.5 million square voxels
+[17519.7s] turn 117: 19 pieces, 180.4 million square voxels
+[17782.3s] turn 118: 14 pieces, 179.3 million square voxels
+[18062.2s] turn 119: 21 pieces, 177.9 million square voxels
+[18358.4s] turn 120: 17 pieces, 179.7 million square voxels
+[18645.2s] turn 121: 19 pieces, 177.5 million square voxels
+[18924.2s] turn 122: 28 pieces, 174.8 million square voxels
+/usr/lib/python3.12/multiprocessing/resource_tracker.py:254: UserWarning: resource_tracker: There appear to be 6 leaked semaphore objects to clean up at shutdown
+  warnings.warn('resource_tracker: There appear to be %d '
