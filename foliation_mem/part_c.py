@@ -22,6 +22,8 @@ if __name__ == '__main__':
     miss = s.missing
     s.missing = lambda kind: [k for k in miss(kind) if a - 1 <= k <= b + 1]
     s.extract()
+    if s.axis.hand is None:  # no HAND given: found once from the inner wraps, then kept in region.json
+        s.direction()
     for k in range(a, b + 1):
         if os.environ.get('RESUME') and os.path.exists(s.file(f'relations{k:03d}.npz')):
             continue
