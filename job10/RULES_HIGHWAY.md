@@ -1,0 +1,8 @@
+# Highway-thread trial (Nick's yes 2026-12-30 17:21 CST). Written before any version was scored.
+Question: do strong long threads ("highways"), and paths that need not be straight, choose the right sheet across TRULY BROKEN columns better than the finished fibre test (48 % on test wraps, 66 % on practice wraps)?
+DATA: PHerc0139 practice wraps 48-51 only (with neighbours 47, 52). No test wrap (24-39, 54-58) is opened.
+TWO SETS: (A) intact places = the box, the gap and the broken-column pattern of a practice hole laid on a place where the prediction runs through; sheet 0 is right there. (B) the practice holes themselves (already seen by the old method).
+VERSIONS (depth order as chosen before; layers and left/right weight as before): thread feature = old | highway (the stripe keeps its sign in all four parts of the 5 mm beside the rim; geometric mean) | both; power 1, 1.5, 2, 3 on the strength; near side moved by k x own tilt x gap, k = 0, .5, 1; bend = each 10 mm window may shift by 0, 4 or 8 px (.15, .30 mm) more than the common shift, the same freedom for all three sheets.
+CHOICE: on set A alone, broken columns only: most right; a tie goes to the version nearest the old one. Set B is then read ONCE with that version. All other versions on B are shown only as "afterwards".
+GO ON to unused holes only if on B, broken columns: right >= 78 %, at least 10 points above the old method on the same holes, decided >= 30 % of the holes; wide reading >= 88 %; mirrored control <= 45 %. Otherwise STOP.
+LIMIT: about 85 holes decide it (one standard error 5 points); traces are hand made and a few per cent wrong.

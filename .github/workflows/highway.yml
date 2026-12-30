@@ -1,0 +1,25 @@
+name: Highway threads (practice wraps)
+on:
+  push:
+    branches: [highway]
+permissions:
+  contents: read
+jobs:
+  v:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        w: [48, 49, 50, 51]
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 1}
+      - run: |
+          python3 -m venv v; . v/bin/activate; pip -q install numpy scipy numba opencv-python-headless numcodecs tifffile imagecodecs
+          mkdir -p data res; export F9DATA=$PWD/data/; cd job10/code; sha256sum f10.py f9.py coh.py skin.py ../RULES_HIGHWAY.md | tee ../../res/sha_${{ matrix.w }}.txt
+          python -c "import skin,coh" ; python f10.py run ${{ matrix.w }} ../../res/o${{ matrix.w }} 4 2>&1 | tee ../../res/log${{ matrix.w }}.txt
+          test -s ../../res/o${{ matrix.w }}.npz
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: 'highway-${{ matrix.w }}', path: res/, retention-days: 30}
