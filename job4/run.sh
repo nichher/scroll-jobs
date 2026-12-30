@@ -1,6 +1,7 @@
 #!/bin/bash
 # a whole scroll on one rented machine with many cores (interruptible): foliation_mem/laptop_scroll.sh, picked up again after every pause
 export DEBIAN_FRONTEND=noninteractive HOME=/root; J=/root/job; mkdir -p $J/out
+grep -q avx2 /proc/cpuinfo || { echo "$(date -u +%m-%dT%H:%M:%SZ) cpu: FAILED: this processor has no AVX2 ($(grep -m1 "model name" /proc/cpuinfo | cut -d: -f2)); the solver would stop with Illegal instruction" | tee -a $J/out/status.txt; exit 9; }
 date -u; for t in 1 2 3 4 5; do [ -f /root/SETUP ] && break; { apt-get update -qq && apt-get install -y -qq python3-pip python3-venv git zstd curl > /dev/null && touch /root/SETUP; } || { echo "setup try $t failed"; sleep 20; }; done
 c=$(cat $J/CORES 2>/dev/null || nproc); m=$(cat $J/RAMGB 2>/dev/null || free -g | awk '/Mem/{print $2}'); w=$(( m / 4 )); [ $w -gt $c ] && w=$c; [ $w -gt 40 ] && w=40; [ $w -lt 4 ] && w=4
 export WORKERS=$w LOGCOPY=$J/out/status.txt TURNS_GB=$(( m / 3 > 40 ? 40 : m / 3 )); echo "cores $c ram $m workers $w"; df -h /root | tail -1
